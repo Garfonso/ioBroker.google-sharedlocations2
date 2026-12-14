@@ -168,7 +168,8 @@ export class GoogleSharedlocations2 extends utils.Adapter {
      * while that counter was positive, so a single failed login stopped the adapter from ever trying again
      * until it was restarted. Retrying on every poll instead would send a login to Google every minute.
      *
-     * @param failedAttempts
+     * @param failedAttempts number of logins that failed in a row since the last successful one
+     * @returns the number of milliseconds to wait before the next login attempt
      */
     private loginRetryDelay(failedAttempts: number): number {
         //after the first failure we want the first entry, not the second one. 0 failures can happen directly
