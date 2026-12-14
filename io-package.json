@@ -3,6 +3,19 @@
     "name": "google-sharedlocations2",
     "version": "0.5.1",
     "news": {
+      "0.5.2": {
+        "en": "fewer unnecessary warnings in the log, because a single empty answer from Google no longer triggers a cookie refresh.",
+        "de": "weniger unnötige Warnungen im Log, da eine einzelne leere Antwort von Google keine Cookie-Erneuerung mehr auslöst.",
+        "ru": "меньше лишних предупреждений в логе: одиночный пустой ответ Google больше не вызывает обновление cookie.",
+        "pt": "menos avisos desnecessários no log, pois uma única resposta vazia do Google já não aciona uma renovação do cookie.",
+        "nl": "minder onnodige waarschuwingen in het log, omdat één enkel leeg antwoord van Google geen cookievernieuwing meer start.",
+        "fr": "moins d'avertissements inutiles dans le journal, car une seule réponse vide de Google ne déclenche plus de renouvellement du cookie.",
+        "it": "meno avvisi inutili nel log, perché una singola risposta vuota di Google non avvia più un rinnovo del cookie.",
+        "es": "menos advertencias innecesarias en el registro, ya que una sola respuesta vacía de Google ya no inicia una renovación de la cookie.",
+        "pl": "mniej niepotrzebnych ostrzeżeń w logu, ponieważ pojedyncza pusta odpowiedź Google nie wywołuje już odświeżenia cookie.",
+        "uk": "менше зайвих попереджень у журналі, адже одна порожня відповідь Google більше не запускає оновлення cookie.",
+        "zh-cn": "日志中的多余警告减少了：Google 返回一次空结果不再触发 Cookie 刷新。"
+      },
       "0.5.1": {
         "en": "the login is better protected now, so the adapter no longer stays logged out.",
         "de": "der Login ist jetzt besser abgesichert, der Adapter bleibt nicht mehr dauerhaft abgemeldet.",
