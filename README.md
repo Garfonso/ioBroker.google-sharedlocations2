@@ -40,6 +40,9 @@ Copyright and trademark of Google are property of Google.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Garfonso/Claude) updated @iobroker/testing to 6.3.5. Older versions make all CI runs fail.
+
 ### 0.5.1 (2026-10-17)
 * (Garfonso/Claude) fixed: after one failed login the adapter never tried to log in again and kept polling without being logged in until it was restarted. Login attempts are now retried with a growing delay.
 * (Garfonso/Claude) fixed: a login confirmation that was not answered in time no longer overwrites working cookies.
