@@ -40,7 +40,7 @@ Copyright and trademark of Google are property of Google.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.5.2 (2026-12-14)
 * (Garfonso/Claude) fixed: a single answer from Google without shared locations no longer starts a cookie refresh. Only three of them in a row count as "not logged in" now, single ones happen while the cookies are fine (issue #70).
 * (Garfonso/Claude) running without username and password is a supported setup, so it is no longer reported as a warning on every failed cookie refresh.
 * (Garfonso/Claude) updated @iobroker/testing to 6.3.5. Older versions make all CI runs fail.
@@ -70,9 +70,6 @@ Copyright and trademark of Google are property of Google.
 ### 0.3.6 (2026-04-25)
 * (Garfonso) somehow the old improve cookie call does not work anymore (since switch to fetch). Don't see why. -> So we just run the browser once a day.
 * (Garfonso) Login with browser no tries to clear cookies in browser, if normal login does not work.
-
-### 0.3.5 (2026-04-22)
-* (Garfonso) resize logo.
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

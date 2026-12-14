@@ -1,4 +1,7 @@
 # Older Changes
+## 0.3.5 (2026-04-22)
+* (Garfonso) resize logo.
+
 ## 0.3.4 (2026-04-22)
 * (Garfonso) replaced axios dependency. Tried to make login more robust.
 
