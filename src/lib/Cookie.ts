@@ -55,6 +55,13 @@ export class Cookie {
     private browserInstallTried = false;
     /** true if the last request failed because the network was unavailable, so not because of the cookies. */
     lastRequestFailedDueToNetwork = false;
+    /**
+     * true if the last request reached Google, but did not bring any usable locations back, either because the
+     * list was empty or because the status code was not ok. That usually means we are not logged in, but Google
+     * also answers with an empty list now and then while the cookies are perfectly fine, so the caller has to
+     * see a few of those in a row before acting on it.
+     */
+    lastRequestReturnedNoLocations = false;
     dataDir: string;
 
     /**
@@ -445,11 +452,13 @@ export class Cookie {
      * @returns Array of location data or undefined if request failed
      */
     async sendRequest(): Promise<Array<any> | undefined> {
+        //clear before the early return below, otherwise the caller would still see the reason of the last call
+        this.lastRequestFailedDueToNetwork = false;
+        this.lastRequestReturnedNoLocations = false;
         if (!this.isValid()) {
             this.log.error('Cannot send request, no cookies available!');
             return;
         }
-        this.lastRequestFailedDueToNetwork = false;
 
         //send request with current cookies
         //see https://github.com/costastf/locationsharinglib/blob/master/locationsharinglib/locationsharinglib.py#L105 for info on parameters
@@ -482,6 +491,10 @@ export class Cookie {
                     return locations;
                 }
             }
+            //Google answered, it just did not send any locations. Most of the time that means the cookies are
+            //not accepted anymore, but a single empty list also happens while everything is fine, so this is
+            //only reported and the caller decides when enough of them in a row justify a new login.
+            this.lastRequestReturnedNoLocations = true;
             this.log.info('No shared locations found in the response, probably not logged in.');
         } catch (e) {
             if (isNetworkError(e)) {
@@ -616,8 +629,16 @@ export class Cookie {
                 this.log.info('Seems we are already trying to log in. Aborting new login attempt.');
                 return false;
             }
-            if (!this.username || !this.password) {
-                this.log.warn('Google username or password not set in adapter configuration. Can not login.');
+            //read into locals so the rest of the method can rely on them being set
+            const username = this.username;
+            const password = this.password;
+            if (!username || !password) {
+                //Running without credentials is a supported setup (see "Use a cookie" in the README), so this is
+                //not a misconfiguration we should warn about. Refreshing the cookie in the browser above was all
+                //we could do here.
+                this.log.info(
+                    'No Google username and password configured, so only the cookie refresh in the browser was possible.',
+                );
                 return false;
             }
 
@@ -664,17 +685,17 @@ export class Cookie {
             } else {
                 try {
                     logDebug('Trying to click on username, if user was logged in before.');
-                    const userElement = await page.$(`[data-email="${this.username}"]`);
+                    const userElement = await page.$(`[data-email="${username}"]`);
                     if (userElement) {
                         await userElement.click();
                     } else {
                         logDebug('No user element found, filling in username.');
-                        await page.locator('#identifierId').fill(this.username);
+                        await page.locator('#identifierId').fill(username);
                     }
                 } catch (e: any) {
                     logDebug(`Ok, no user it seems (${e}). Let's fill in useranme`);
                     logDebug('filling in username.');
-                    await page.locator('#identifierId').fill(this.username);
+                    await page.locator('#identifierId').fill(username);
                 }
 
                 //is this enough, or do we need to search button in this div?
@@ -686,7 +707,7 @@ export class Cookie {
 
                 logDebug('filling in password.');
                 //do we need to  wait until page is loaded / rendered here?
-                await page.locator('input[type="password"]').fill(this.password);
+                await page.locator('input[type="password"]').fill(password);
                 logDebug('clicking password next button.');
                 await page.locator('#passwordNext').click();
                 //await page.waitForNetworkIdle({ idleTime: 2000 }); -> does never happen in headless.. :-/
@@ -754,7 +775,7 @@ export class Cookie {
             await this.cleanUp();
         }
         // ok, somehow everything failed -> see if we can retry:
-        if (!forceLogin && this.username && this.password) {
+        if (!forceLogin && this.canLogin()) {
             this.log.info('Retrying to login with user & password.');
             return this.loginToGetNewCookies(true);
         }
@@ -773,6 +794,16 @@ export class Cookie {
         } catch (e) {
             this.log.error(`Error closing browser: ${(e as Error).message} - ${e instanceof Error ? e.stack : ''}`);
         }
+    }
+
+    /**
+     * Whether a real login with username and password is possible at all. If not, the adapter is running in the
+     * cookie-only setup described in the README and refreshing the cookie in the browser is the only recovery.
+     *
+     * @returns true if credentials are configured
+     */
+    canLogin(): boolean {
+        return !!(this.username && this.password);
     }
 
     /**

@@ -20,6 +20,15 @@ const MAX_INT32 = 2 ** 31 - 1; // 2147483647 (hex 0x7FFFFFFF)
  */
 const LOGIN_RETRY_DELAYS = [5 * 60 * 1000, 15 * 60 * 1000, 60 * 60 * 1000, 6 * 60 * 60 * 1000];
 
+/**
+ * How many answers without any shared locations in a row are needed before we treat that as "not logged in".
+ * Google returns an empty list now and then although the cookies work, and polling continued normally
+ * afterwards (see issue #70). Acting on the first one started a browser and produced warnings for nothing,
+ * while a cookie that really stopped working never recovers on its own, so a few polls of patience cost
+ * nothing but remove the false alarms.
+ */
+const EMPTY_RESPONSES_BEFORE_LOGIN = 3;
+
 // Load your modules here, e.g.:
 // import * as fs from 'node:fs';
 
@@ -33,6 +42,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
     _lastBrowserRefresh = 0;
     _lastLoginAttempt = 0;
     _failedLoginAttempts = 0;
+    _emptyResponses = 0;
     _users: Record<string, User> = {};
     fences: Fence[] = [];
     cookie: Cookie;
@@ -197,10 +207,12 @@ export class GoogleSharedlocations2 extends utils.Adapter {
         } else {
             this._failedLoginAttempts += 1;
             const nextDelay = this.loginRetryDelay(this._failedLoginAttempts);
+            const hint = this.cookie.canLogin()
+                ? 'If this keeps failing, set a cookie manually in state info.currentCookies.'
+                : 'No username and password are configured, so please set a fresh cookie in state info.currentCookies.';
             this.log.warn(
                 `Could not obtain new cookies (${this._failedLoginAttempts} failed attempts in a row). ` +
-                    `Trying again in ${Math.round(nextDelay / 60000)} minutes. If this keeps failing, set a ` +
-                    `cookie manually in state info.currentCookies.`,
+                    `Trying again in ${Math.round(nextDelay / 60000)} minutes. ${hint}`,
             );
         }
     }
@@ -214,10 +226,25 @@ export class GoogleSharedlocations2 extends utils.Adapter {
                 this.log.debug('Request failed because Google was not reachable, leaving the login alone.');
                 return;
             }
+            if (this.cookie.lastRequestReturnedNoLocations) {
+                //Google answered without locations. See EMPTY_RESPONSES_BEFORE_LOGIN: a single one of those is
+                //not worth a login, only a few in a row are.
+                this._emptyResponses += 1;
+                if (this._emptyResponses < EMPTY_RESPONSES_BEFORE_LOGIN) {
+                    this.log.debug(
+                        `Got ${this._emptyResponses} of ${EMPTY_RESPONSES_BEFORE_LOGIN} empty responses in a row, ` +
+                            `waiting for the next poll before touching the login.`,
+                    );
+                    return;
+                }
+            }
+            //the counter restarts after every attempt, so one login is tried per streak of empty responses
+            this._emptyResponses = 0;
             await this.tryToGetNewCookies();
         } else {
             this._successFullPolls += 1;
             this._failedLoginAttempts = 0;
+            this._emptyResponses = 0;
             await this.setState('info.connection', true, true);
             for (const location of results) {
                 const user = new User(location);
@@ -436,6 +463,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
             if (state.val === '') {
                 this.log.info('Current cookies state was cleared, trying to obtain new cookies.');
                 this._successFullPolls = 0;
+                this._emptyResponses = 0;
                 this.cookie.readCookieFromString(''); //clear old cookie
                 await this.cookie.loginToGetNewCookies(true);
             } else {
@@ -443,6 +471,11 @@ export class GoogleSharedlocations2 extends utils.Adapter {
                     'Current cookies state was changed from outside the adapter, updating internal cookie store.',
                 );
                 this.cookie.readCookieFromString(state.val as string);
+                //a fresh cookie from outside deserves a clean slate, otherwise an older streak of empty
+                //responses could still trigger a login on the very next poll
+                this._emptyResponses = 0;
+                this._failedLoginAttempts = 0;
+                this._lastLoginAttempt = 0;
             }
             if (this.cookie.isValid()) {
                 await this.sendRequest();
