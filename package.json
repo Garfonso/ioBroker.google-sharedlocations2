@@ -34,14 +34,13 @@
     "@alcalzone/release-script-plugin-license": "^5.2.2",
     "@alcalzone/release-script-plugin-manual-review": "^5.2.0",
     "@iobroker/adapter-dev": "^2.0.0",
-    "@iobroker/eslint-config": "^2.3.4",
+    "@iobroker/ox-config": "^0.1.0",
     "@iobroker/testing": "^6.3.6",
     "@iobroker/types": "^8.0.2",
     "@tsconfig/node22": "^22.0.8",
     "@types/node": "^22.20.0 < 23",
     "source-map-support": "^0.5.21",
-    "ts-node": "^10.9.2",
-    "typescript": "~6.0.3"
+    "tsx": "^4.23.16"
   },
   "main": "build/main.js",
   "files": [
@@ -66,8 +65,9 @@
     "translate": "translate-adapter",
     "release": "release-script",
     "dev-server": "dev-server",
-    "lint": "eslint -c eslint.config.mjs src/",
-    "lint:fix": "eslint -c eslint.config.mjs src/ --fix"
+    "lint": "oxlint && oxfmt --check",
+    "lint:fix": "oxlint --fix && oxfmt",
+    "format": "oxfmt"
   },
   "bugs": {
     "url": "https://github.com/Garfonso/ioBroker.google-sharedlocations2/issues"
