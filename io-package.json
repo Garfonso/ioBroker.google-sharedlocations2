@@ -3,6 +3,19 @@
     "name": "google-sharedlocations2",
     "version": "0.5.2",
     "news": {
+      "0.6.0": {
+        "en": "login is more reliable and better protects your Google account.\ngeofences are now recognized as presence sensors.\nnew setting for the path to Chrome or Chromium.",
+        "de": "Login ist zuverlässiger und schützt das Google-Konto besser.\nGeofences werden jetzt als Anwesenheitssensoren erkannt.\nneue Einstellung für den Pfad zu Chrome oder Chromium.",
+        "ru": "вход стал надёжнее и лучше защищает аккаунт Google.\nгеозоны теперь распознаются как датчики присутствия.\nновая настройка пути к Chrome или Chromium.",
+        "pt": "o login é mais fiável e protege melhor a conta Google.\nas geofences são agora reconhecidas como sensores de presença.\nnova definição para o caminho do Chrome ou Chromium.",
+        "nl": "inloggen is betrouwbaarder en beschermt het Google-account beter.\ngeofences worden nu herkend als aanwezigheidssensoren.\nnieuwe instelling voor het pad naar Chrome of Chromium.",
+        "fr": "la connexion est plus fiable et protège mieux le compte Google.\nles géorepérages sont désormais reconnus comme capteurs de présence.\nnouveau paramètre pour le chemin vers Chrome ou Chromium.",
+        "it": "il login è più affidabile e protegge meglio l'account Google.\ni geofence vengono ora riconosciuti come sensori di presenza.\nnuova impostazione per il percorso di Chrome o Chromium.",
+        "es": "el inicio de sesión es más fiable y protege mejor la cuenta de Google.\nlas geovallas ahora se reconocen como sensores de presencia.\nnuevo ajuste para la ruta de Chrome o Chromium.",
+        "pl": "logowanie jest bardziej niezawodne i lepiej chroni konto Google.\ngeostrefy są teraz rozpoznawane jako czujniki obecności.\nnowe ustawienie ścieżki do Chrome lub Chromium.",
+        "uk": "вхід став надійнішим і краще захищає обліковий запис Google.\nгеозони тепер розпізнаються як датчики присутності.\nнове налаштування шляху до Chrome або Chromium.",
+        "zh-cn": "登录更可靠，并能更好地保护 Google 账号。\n地理围栏现在会被识别为存在传感器。\n新增 Chrome 或 Chromium 路径设置。"
+      },
       "0.5.2": {
         "en": "fewer unnecessary warnings in the log, because a single empty answer from Google no longer triggers a cookie refresh.",
         "de": "weniger unnötige Warnungen im Log, da eine einzelne leere Antwort von Google keine Cookie-Erneuerung mehr auslöst.",
