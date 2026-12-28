@@ -14,6 +14,7 @@ function createCookie(config: Record<string, unknown> = {}): { cookie: any; stat
             states[id] = value;
             return Promise.resolve();
         },
+        delFileAsync: () => Promise.resolve(),
         //no need to really wait in tests
         setTimeout: (cb: () => void) => setImmediate(cb),
     };

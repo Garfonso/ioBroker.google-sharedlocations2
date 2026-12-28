@@ -61,6 +61,8 @@ export class Cookie {
     log;
     private browser: Browser | null = null;
     private browserInstallTried = false;
+    /** There might be a screenshot and page text to remove. True at the start, they can be from an earlier run. */
+    private browserStatePublished = true;
     /** Logins in a row where the password was entered, but that did not lead to working cookies. */
     private failedPasswordLogins = 0;
     /** The last login failed after the password, so the next one starts without the cookies of the browser. */
@@ -385,6 +387,7 @@ export class Cookie {
      * @param reason - short description why the capture was made, stored together with the page text
      */
     private async captureBrowserState(page: Page, reason: string): Promise<void> {
+        this.browserStatePublished = true;
         try {
             const screenshot = Buffer.from(await page.screenshot({ type: 'png' }));
             await this.adapter.writeFileAsync(this.adapter.namespace, LOGIN_SCREENSHOT_FILE, screenshot);
@@ -413,10 +416,21 @@ export class Cookie {
     }
 
     /**
-     * Clear the published browser state after a successful login, so an old challenge (and the account data
-     * visible on it) does not stay around in the states.
+     * Clear the published browser state as soon as the cookies work, so an old challenge (and the account data
+     * visible on it) does not stay around in the states and the file storage. After a failed login it is kept,
+     * because it shows what went wrong.
      */
     private async clearBrowserState(): Promise<void> {
+        if (!this.browserStatePublished) {
+            return;
+        }
+        this.browserStatePublished = false;
+        try {
+            await this.adapter.delFileAsync(this.adapter.namespace, LOGIN_SCREENSHOT_FILE);
+        } catch (e) {
+            //usually there just is no screenshot
+            this.log.debug(`No login screenshot deleted: ${(e as Error).message}`);
+        }
         try {
             await this.adapter.setState('info.loginPageText', '', true);
             await this.adapter.setState('info.loginScreenshot', '', true);
@@ -500,6 +514,7 @@ export class Cookie {
                 const locations = locationData[0];
                 if (locations && locations.length > 0) {
                     this.allowPasswordLogin();
+                    await this.clearBrowserState();
                     await this.augmentCookieFromHeader(response.headers);
                     return locations;
                 }
@@ -562,7 +577,6 @@ export class Cookie {
 
         this.log.info(`Obtained ${this.cookies.length} working cookies from the browser.`);
         await this.storeCookie();
-        await this.clearBrowserState();
         return true;
     }
 
