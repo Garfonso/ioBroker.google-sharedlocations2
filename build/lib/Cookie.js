@@ -92,6 +92,8 @@ class Cookie {
     log;
     browser = null;
     browserInstallTried = false;
+    /** Set on unload, so nothing starts a browser or keeps waiting for the user anymore. */
+    stopped = false;
     /** There might be a screenshot and page text to remove. True at the start, they can be from an earlier run. */
     browserStatePublished = true;
     /** Logins in a row where the password was entered, but that did not lead to working cookies. */
@@ -300,6 +302,9 @@ class Cookie {
      * @returns puppeteer page or undefined if browser could not be started
      */
     async startBrowser() {
+        if (this.stopped) {
+            return;
+        }
         if (this.browser) {
             this.log.info('Seems we are already trying to log in. Aborting new login attempt.');
             return;
@@ -321,6 +326,11 @@ class Cookie {
                 ignoreDefaultArgs: ['--enable-automation'], //h// ide automation flag, did not help.
                 userDataDir: this.dataDir,
             });
+            if (this.stopped) {
+                //the adapter was stopped while Chrome was starting, so nobody else would close it anymore
+                await this.cleanUp();
+                return;
+            }
             this.log.debug('browser started, opening new page.');
             const page = await this.browser.newPage();
             //hide puppeteer automation flag
@@ -345,6 +355,10 @@ class Cookie {
         catch (e) {
             // Browser could not be started (e.g. Chrome binary or system libs missing). Do not crash the adapter,
             // just skip the browser based cookie refresh and keep polling with the existing cookies.
+            if (this.stopped) {
+                await this.cleanUp();
+                return;
+            }
             const message = e.message;
             this.log.error(`Could not launch browser: ${message}`);
             try {
@@ -456,7 +470,7 @@ class Cookie {
             `Waiting up to ${timeoutSeconds}s for the confirmation.`);
         const deadline = Date.now() + timeoutSeconds * 1000;
         let poll = 0;
-        while (Date.now() < deadline) {
+        while (Date.now() < deadline && !this.stopped) {
             if (!page.url().includes('accounts.google.com')) {
                 this.log.info('Confirmation accepted, continuing login.');
                 return true;
@@ -467,6 +481,9 @@ class Cookie {
             }
             poll++;
             await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 5000));
+        }
+        if (this.stopped) {
+            return false;
         }
         this.log.warn('Google confirmation was not answered in time, giving up this login attempt.');
         return !page.url().includes('accounts.google.com');
@@ -626,7 +643,10 @@ class Cookie {
             }
         }
         catch (e) {
-            if (isNetworkError(e)) {
+            if (this.stopped) {
+                this.log.debug('Cookie refresh aborted, because the adapter stops.');
+            }
+            else if (isNetworkError(e)) {
                 this.log.info(`Could not reach Google (${e.message}), skipping the cookie refresh.`);
             }
             else {
@@ -781,6 +801,9 @@ class Cookie {
                         this.log.warn('Google wants an additional confirmation, but waiting is disabled (challengeTimeout = 0). ' +
                             'See state info.loginPageText / info.loginScreenshot.');
                     }
+                    if (this.stopped) {
+                        return false;
+                    }
                     if (!confirmed) {
                         //Without the confirmation we are not logged in. Reading the cookies anyway would store
                         //the few cookies google.com sets for anonymous visitors and overwrite a working cookie
@@ -802,6 +825,12 @@ class Cookie {
             }
         }
         catch (e) {
+            if (this.stopped) {
+                //closing the browser on unload makes the running step fail, that is not an error
+                this.log.debug('Login aborted, because the adapter stops.');
+                await this.cleanUp();
+                return false;
+            }
             if (isNetworkError(e)) {
                 //Google is not reachable. Retrying with a forced login would only burn login attempts, and a
                 //screenshot of a network error page helps nobody.
@@ -837,17 +866,29 @@ class Cookie {
         return false;
     }
     /**
-     * Clean up on unload.
+     * Abort a running login and close the browser. To be called on unload, no login is possible after that.
+     */
+    async stop() {
+        this.stopped = true;
+        await this.cleanUp();
+    }
+    /**
+     * Close the browser, if it is running.
      */
     async cleanUp() {
+        const browser = this.browser;
+        if (!browser) {
+            return;
+        }
         try {
-            if (this.browser) {
-                await this.browser.close();
-                this.browser = null;
-            }
+            await browser.close();
         }
         catch (e) {
             this.log.error(`Error closing browser: ${e.message} - ${e instanceof Error ? e.stack : ''}`);
+        }
+        finally {
+            //also if closing failed, otherwise every later login would be refused because one seems to be running
+            this.browser = null;
         }
     }
     /**

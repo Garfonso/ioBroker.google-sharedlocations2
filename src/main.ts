@@ -43,6 +43,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
     _lastLoginAttempt = 0;
     _failedLoginAttempts = 0;
     _emptyResponses = 0;
+    _stopped = false;
     _users: Record<string, User> = {};
     fences: Fence[] = [];
     cookie: Cookie;
@@ -148,6 +149,9 @@ export class GoogleSharedlocations2 extends utils.Adapter {
     }
 
     private pollPositions(): void {
+        if (this._stopped) {
+            return;
+        }
         this._pollTimeout = this.setTimeout(async () => {
             if (!this.cookie.isValid()) {
                 //no usable cookies, so a request would fail anyway. Try to log in instead of idling forever.
@@ -204,7 +208,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
         this._successFullPolls = 0;
         if (await this.cookie.loginToGetNewCookies()) {
             this._failedLoginAttempts = 0;
-        } else {
+        } else if (!this._stopped) {
             this._failedLoginAttempts += 1;
             const nextDelay = this.loginRetryDelay(this._failedLoginAttempts);
             let hint = 'If this keeps failing, set a cookie manually in state info.currentCookies.';
@@ -426,6 +430,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
      * @param callback - Callback function
      */
     private async onUnload(callback: () => void): Promise<void> {
+        this._stopped = true;
         try {
             // Here you must clear all timeouts or intervals that may still be active
             // clearTimeout(timeout1);
@@ -435,7 +440,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
             if (this._pollTimeout) {
                 clearTimeout(this._pollTimeout);
             }
-            await this.cookie.cleanUp();
+            await this.cookie.stop();
             callback();
         } catch (error) {
             this.log.error(`Error during unloading: ${(error as Error).message}`);

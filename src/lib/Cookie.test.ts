@@ -114,4 +114,11 @@ describe('Cookie => login with password', () => {
         await cookie.loginToGetNewCookies();
         expect(browserStarts()).to.equal(1);
     });
+
+    it('allows a new login after closing the browser failed', async () => {
+        const { cookie } = createCookie();
+        cookie.browser = { close: () => Promise.reject(new Error('already gone')) };
+        await cookie.cleanUp();
+        expect(cookie.browser).to.equal(null);
+    });
 });
