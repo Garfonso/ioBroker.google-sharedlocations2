@@ -44,6 +44,7 @@ Copyright and trademark of Google are property of Google.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Garfonso/Claude) the login page is recognized by its host name, so other Google pages that only mention the login in their address are not mistaken for it.
 * (Garfonso/Claude) fixed: stopping the adapter during a login ends the login. Before, closing the browser looked like a failed login and could start the next one. An error while closing the browser no longer blocks all later logins.
 * (Garfonso/Claude) the screenshot of the login browser is deleted as soon as the login works. Before, only the states were cleared and the file, which can show account data, stayed.
 * (Garfonso/Claude) the password is only entered once per login attempt and not anymore after 4 failed logins in a row, to protect the account. Clearing info.currentCookies or restarting the adapter starts a new login.

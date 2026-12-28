@@ -51,6 +51,21 @@ function isNetworkError(e: unknown): boolean {
 }
 
 /**
+ * Check whether the browser is on the Google login. Compares the host name, because other pages can carry the
+ * address of the login in a parameter.
+ *
+ * @param url - address of the current page
+ * @returns true if this is a page of the Google login
+ */
+export function isLoginPage(url: string): boolean {
+    try {
+        return new URL(url).hostname === 'accounts.google.com';
+    } catch {
+        return false;
+    }
+}
+
+/**
  * Helper class to manage Google cookies.
  */
 export class Cookie {
@@ -471,7 +486,7 @@ export class Cookie {
         const deadline = Date.now() + timeoutSeconds * 1000;
         let poll = 0;
         while (Date.now() < deadline && !this.stopped) {
-            if (!page.url().includes('accounts.google.com')) {
+            if (!isLoginPage(page.url())) {
                 this.log.info('Confirmation accepted, continuing login.');
                 return true;
             }
@@ -486,7 +501,7 @@ export class Cookie {
             return false;
         }
         this.log.warn('Google confirmation was not answered in time, giving up this login attempt.');
-        return !page.url().includes('accounts.google.com');
+        return !isLoginPage(page.url());
     }
 
     /**
@@ -647,7 +662,7 @@ export class Cookie {
                 'Waiting for page to load, currently waiting fixed 5 seconds, because network never gets idle for maps',
             );
             await new Promise(r => this.adapter.setTimeout(() => r(undefined), 5000));
-            if (!page.url().includes('accounts.google.com')) {
+            if (!isLoginPage(page.url())) {
                 this.log.debug('Browser logged in, refreshing cookie.');
                 if (await this.takeCookiesFromPage(page)) {
                     await this.cleanUp();
@@ -767,7 +782,7 @@ export class Cookie {
 
             logDebug('waiting for login / maps page to load (fixed 3 seconds timeout)');
             await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
-            if (!page.url().includes('accounts.google.com')) {
+            if (!isLoginPage(page.url())) {
                 logDebug('Already logged in, refreshing cookie.');
                 const success = await this.takeCookiesFromPage(page);
                 await this.cleanUp();
@@ -817,7 +832,7 @@ export class Cookie {
                 await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
 
                 //still on the login page -> Google asks for something else, most likely a 2FA confirmation.
-                if (page.url().includes('accounts.google.com')) {
+                if (isLoginPage(page.url())) {
                     logDebug('Still on login page after password, Google seems to want a confirmation.');
                     const timeout = this.adapter.config.challengeTimeout ?? DEFAULT_CHALLENGE_TIMEOUT_SECONDS;
                     let confirmed = false;

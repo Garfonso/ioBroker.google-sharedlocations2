@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { Cookie } from './Cookie';
+import { Cookie, isLoginPage } from './Cookie';
 
 const LONG_VALUE = 'x'.repeat(60);
 
@@ -120,5 +120,14 @@ describe('Cookie => login with password', () => {
         cookie.browser = { close: () => Promise.reject(new Error('already gone')) };
         await cookie.cleanUp();
         expect(cookie.browser).to.equal(null);
+    });
+});
+
+describe('isLoginPage', () => {
+    it('only looks at the host name', () => {
+        expect(isLoginPage('https://accounts.google.com/v3/signin/challenge')).to.equal(true);
+        expect(isLoginPage('https://www.google.com/maps?from=https://accounts.google.com/')).to.equal(false);
+        expect(isLoginPage('about:blank')).to.equal(false);
+        expect(isLoginPage('')).to.equal(false);
     });
 });
