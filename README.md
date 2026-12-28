@@ -41,6 +41,7 @@ Copyright and trademark of Google are property of Google.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Garfonso/Claude) fixed: the login failed if Google already knew the account and offered it for selection, because the adapter then waited for a button that only exists after typing in the username.
 * (Garfonso/Claude) fixed: new cookies from the browser are checked before they are stored. Before, a refresh or login that did not really work could overwrite cookies that were still fine.
 * (Garfonso/Claude) switched from ESLint and Prettier to Oxlint and Oxfmt with the shared @iobroker/ox-config. This also brings TypeScript 7.1, and tsx replaces ts-node for the unit tests.
 * (Garfonso/Claude) removed a leftover oversized copy of the logo, which made the npm package about 40% bigger for nothing.

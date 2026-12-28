@@ -682,28 +682,34 @@ class Cookie {
                 }
             }
             else {
+                let accountChosen = false;
                 try {
                     logDebug('Trying to click on username, if user was logged in before.');
-                    const userElement = await page.$(`[data-email="${username}"]`);
+                    const userElement = await page.$(`[data-email="${username.replace(/["\\]/g, '\\$&')}"]`);
                     if (userElement) {
                         await userElement.click();
-                    }
-                    else {
-                        logDebug('No user element found, filling in username.');
-                        await page.locator('#identifierId').fill(username);
+                        accountChosen = true;
                     }
                 }
                 catch (e) {
-                    logDebug(`Ok, no user it seems (${e}). Let's fill in useranme`);
-                    logDebug('filling in username.');
-                    await page.locator('#identifierId').fill(username);
+                    logDebug(`Could not click on the known user (${e}).`);
                 }
-                //is this enough, or do we need to search button in this div?
-                logDebug('clicking user next button.');
-                await page.locator('#identifierNext').click();
+                if (!accountChosen) {
+                    logDebug('No user element found, filling in username.');
+                    await page.locator('#identifierId').fill(username);
+                    //only this page has a next button, choosing a known account leads directly to the password.
+                    logDebug('clicking user next button.');
+                    await page.locator('#identifierNext').click();
+                }
                 //waiting for #password fails in headles.. :-(
                 logDebug('waiting for network idle before filling password');
-                await page.waitForNetworkIdle({ idleTime: 2000 });
+                try {
+                    await page.waitForNetworkIdle({ idleTime: 2000 });
+                }
+                catch (e) {
+                    //not fatal, filling in the password waits for the input field anyway
+                    this.log.debug(`Network did not get idle: ${e.message}`);
+                }
                 logDebug('filling in password.');
                 //do we need to  wait until page is loaded / rendered here?
                 await page.locator('input[type="password"]').fill(password);
