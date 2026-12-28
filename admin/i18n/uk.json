@@ -10,6 +10,7 @@
     "Longitude": "Довгота",
     "Name of fence": "Назва огорожі",
     "Password of ioBroker Google Account": "Пароль облікового запису Google ioBroker",
+    "Path to Chrome or Chromium (leave empty for automatic)": "Шлях до Chrome або Chromium (залиште порожнім для автоматичного вибору)",
     "Polling Interval (in seconds, at least 60 seconds)": "Інтервал опитування (у секундах, не менше 60 секунд)",
     "Radius (m)": "Радіус (м)",
     "Remote debugging port (localhost only)": "Порт віддаленого налагодження (лише localhost)",
@@ -17,6 +18,7 @@
     "Username of ioBroker Google Account": "Ім'я користувача облікового запису Google ioBroker",
     "Wait for confirmation (in seconds, 0 disables waiting)": "Очікування підтвердження (у секундах, 0 вимикає очікування)",
     "google-sharedlocations2 adapter settings": "Налаштування адаптера для google-sharedlocations2",
+    "helpChromePath": "Потрібно лише тоді, коли Chrome з комплекту адаптера не працює у вашій системі, наприклад на 32-бітній ARM.",
     "labelAccountHint": "Надайте облікові дані облікового запису Google ioBroker, якому ви надаєте доступ до свого місцезнаходження за допомогою програми Google Maps. Для цього наполегливо рекомендується створити спеціальний обліковий запис Google.",
     "labelChallengeHint": "Якщо Google запитує додаткове підтвердження під час входу (2FA, «Це ви?», «Виберіть показане число»), адаптер тримає невидимий браузер відкритим протягом цього часу. Число, яке потрібно вибрати на телефоні, публікується у стані info.loginPageText, знімок екрана браузера — у info.loginScreenshot.",
     "labelRemoteDebuggingHint": "Лише для діагностики: відкриває порт налагодження Chrome DevTools для браузера входу, щоб за ним можна було спостерігати та керувати ним. Порт привʼязаний лише до localhost — підключайтеся через SSH-тунель, наприклад \"ssh -L 9222:localhost:9222 користувач@хост-iobroker\", потім відкрийте http://localhost:9222 у Chrome. Будь-хто, хто має доступ до цього порту, може керувати браузером і прочитати сесію Google, тому у звичайному режимі залишайте його вимкненим."

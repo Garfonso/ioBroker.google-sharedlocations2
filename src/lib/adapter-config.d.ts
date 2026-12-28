@@ -8,6 +8,7 @@ declare global {
             googlePassword: string;
             pollInterval: number;
             challengeTimeout: number;
+            chromePath: string;
             remoteDebugging: boolean;
             remoteDebuggingPort: number;
             placesInstance: string;

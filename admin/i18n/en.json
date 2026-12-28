@@ -19,5 +19,7 @@
     "Wait for confirmation (in seconds, 0 disables waiting)": "Wait for confirmation (in seconds, 0 disables waiting)",
     "labelRemoteDebuggingHint": "Only needed for troubleshooting: opens a Chrome DevTools debugging port for the login browser, so you can watch and control it. The port is bound to localhost only - reach it through an SSH tunnel, for example \"ssh -L 9222:localhost:9222 user@iobroker-host\", then open http://localhost:9222 in Chrome. Anyone who can reach this port can control the browser and read the Google session, so keep it switched off during normal operation.",
     "Enable remote debugging of the login browser": "Enable remote debugging of the login browser",
-    "Remote debugging port (localhost only)": "Remote debugging port (localhost only)"
+    "Remote debugging port (localhost only)": "Remote debugging port (localhost only)",
+    "Path to Chrome or Chromium (leave empty for automatic)": "Path to Chrome or Chromium (leave empty for automatic)",
+    "helpChromePath": "Only needed if the Chrome that comes with the adapter does not work on your system, for example on 32-bit ARM."
 }

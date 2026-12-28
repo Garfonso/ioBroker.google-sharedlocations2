@@ -58,6 +58,8 @@ const DEFAULT_REMOTE_DEBUGGING_PORT = 9222;
  * away usable cookies. More names can be added if they turn out to be always present.
  */
 const REQUIRED_COOKIE_NAMES = ['SID'];
+/** Where a Chromium of the system usually is. Used on 32-bit ARM, because there is no Chrome to download for it. */
+const SYSTEM_CHROMIUM_PATHS = ['/usr/bin/chromium', '/usr/bin/chromium-browser'];
 /** Wait time before asking again, if new cookies got an answer without locations (see takeCookiesFromPage). */
 const EMPTY_RESPONSE_RETRY_DELAY = 5000;
 /**
@@ -345,8 +347,10 @@ class Cookie {
             this.log.info(`Remote debugging enabled on localhost:${port}. Forward the port to your PC, for example ` +
                 `"ssh -L ${port}:localhost:${port} user@iobroker-host", then open http://localhost:${port} in Chrome.`);
         }
+        const executablePath = await this.findChromePath();
         try {
             this.browser = await puppeteer_1.default.launch({
+                executablePath,
                 headless: true,
                 args,
                 ignoreDefaultArgs: ['--enable-automation'], //h// ide automation flag, did not help.
@@ -402,7 +406,11 @@ class Cookie {
             this.browser = null;
             // The Chrome binary is missing (typically after a puppeteer upgrade that needs a newer Chrome).
             // Try to download the matching Chrome once and retry, so the adapter self-heals without manual steps.
-            if (/Could not find Chrome/i.test(message) && !this.browserInstallTried) {
+            if (/Could not find Chrome/i.test(message) && process.arch === 'arm') {
+                this.log.error('There is no Chrome to download for 32-bit ARM. Install Chromium with the package manager of the ' +
+                    'system and, if it is not found automatically, enter its path in the adapter settings.');
+            }
+            else if (/Could not find Chrome/i.test(message) && !this.browserInstallTried) {
                 this.browserInstallTried = true;
                 if (await this.installBrowser()) {
                     return this.startBrowser();
@@ -410,6 +418,36 @@ class Cookie {
             }
             return undefined;
         }
+    }
+    /**
+     * Decide which Chrome to start: the one from the settings or, on 32-bit ARM, a Chromium of the system.
+     *
+     * @returns path to Chrome or undefined to use the one puppeteer downloaded
+     */
+    async findChromePath() {
+        const configured = this.adapter.config.chromePath?.trim();
+        if (configured) {
+            try {
+                await (0, promises_1.access)(configured);
+                return configured;
+            }
+            catch {
+                this.log.error(`Chrome "${configured}" from the adapter settings does not exist, using the one of the adapter instead.`);
+                return undefined;
+            }
+        }
+        if (process.arch === 'arm') {
+            for (const candidate of SYSTEM_CHROMIUM_PATHS) {
+                try {
+                    await (0, promises_1.access)(candidate);
+                    return candidate;
+                }
+                catch {
+                    /* not installed there */
+                }
+            }
+        }
+        return undefined;
     }
     /**
      * Download the Chrome build that the installed puppeteer version expects, using puppeteer's own CLI so the

@@ -29,6 +29,9 @@ Sometimes there are issues with login. Since the adapter just opens a browser an
 
 You can even leave username & password empty in the configuration and then the adapter will try to keep that cookie working as good as possible (similar to my fork of the old google-sharedlocations-Adapter) without ever trying to login (but using the browser from time to time to load the whole page, seems to help with staying logged in). 
 
+### Chrome
+The adapter downloads its own Chrome. If that one does not run on your system, enter the path of another Chrome or Chromium in the login settings. On 32-bit ARM there is no Chrome to download, so install Chromium with the package manager of your system. The adapter finds it in `/usr/bin` on its own.
+
 ### Failed logins
 To protect your account, the adapter stops entering the password after 4 failed logins in a row. It still tries to refresh the cookies in the browser, which needs no password. To start a new login set the state `google-sharedlocations2.0.info.currentCookies` to an empty string or restart the adapter.
 
@@ -44,6 +47,7 @@ Copyright and trademark of Google are property of Google.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Garfonso/Claude) added a setting for the path to Chrome or Chromium. On 32-bit ARM an installed Chromium is used automatically.
 * (Garfonso/Claude) if Chrome cannot start because a system library is missing (typical for Docker), the log now names the library and what to do.
 * (Garfonso/Claude) the login page is recognized by its host name, so other Google pages that only mention the login in their address are not mistaken for it.
 * (Garfonso/Claude) fixed: stopping the adapter during a login ends the login. Before, closing the browser looked like a failed login and could start the next one. An error while closing the browser no longer blocks all later logins.

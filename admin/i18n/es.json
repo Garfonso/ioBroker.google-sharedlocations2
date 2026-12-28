@@ -10,6 +10,7 @@
     "Longitude": "Longitud",
     "Name of fence": "nombre de la valla",
     "Password of ioBroker Google Account": "Contraseña de la cuenta de Google de ioBroker",
+    "Path to Chrome or Chromium (leave empty for automatic)": "Ruta a Chrome o Chromium (dejar vacío para automático)",
     "Polling Interval (in seconds, at least 60 seconds)": "Intervalo de sondeo (en segundos, al menos 60 segundos)",
     "Radius (m)": "Radio (m)",
     "Remote debugging port (localhost only)": "Puerto de depuración remota (solo localhost)",
@@ -17,6 +18,7 @@
     "Username of ioBroker Google Account": "Nombre de usuario de la cuenta de Google de ioBroker",
     "Wait for confirmation (in seconds, 0 disables waiting)": "Esperar la confirmación (en segundos, 0 desactiva la espera)",
     "google-sharedlocations2 adapter settings": "Ajustes del adaptador para google-sharedlocations2",
+    "helpChromePath": "Solo es necesario si el Chrome incluido con el adaptador no funciona en su sistema, por ejemplo en ARM de 32 bits.",
     "labelAccountHint": "Proporcione las credenciales de una cuenta de Google de ioBroker con la que comparte su ubicación mediante la aplicación Google Maps. Se recomienda encarecidamente crear una cuenta de Google dedicada para este fin.",
     "labelChallengeHint": "Si Google solicita una confirmación adicional durante el inicio de sesión (2FA, \"¿Eres tú?\", \"Elige el número mostrado\"), el adaptador mantiene abierto el navegador invisible durante este tiempo. El número que hay que elegir en el móvil se publica en el estado info.loginPageText y una captura de pantalla del navegador en info.loginScreenshot.",
     "labelRemoteDebuggingHint": "Solo para la resolución de problemas: abre un puerto de depuración de Chrome DevTools para el navegador de inicio de sesión, para poder observarlo y controlarlo. El puerto está enlazado solo a localhost: accede a él mediante un túnel SSH, por ejemplo \"ssh -L 9222:localhost:9222 usuario@servidor-iobroker\", y luego abre http://localhost:9222 en Chrome. Cualquiera que pueda alcanzar este puerto puede controlar el navegador y leer la sesión de Google, así que déjalo desactivado en el funcionamiento normal."

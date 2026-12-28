@@ -10,6 +10,7 @@
     "Longitude": "Longitude",
     "Name of fence": "Nom de la clôture",
     "Password of ioBroker Google Account": "Mot de passe du compte Google ioBroker",
+    "Path to Chrome or Chromium (leave empty for automatic)": "Chemin vers Chrome ou Chromium (laisser vide pour automatique)",
     "Polling Interval (in seconds, at least 60 seconds)": "Intervalle d'interrogation (en secondes, au moins 60 secondes)",
     "Radius (m)": "Rayon (m)",
     "Remote debugging port (localhost only)": "Port de débogage à distance (localhost uniquement)",
@@ -17,6 +18,7 @@
     "Username of ioBroker Google Account": "Nom d'utilisateur du compte Google ioBroker",
     "Wait for confirmation (in seconds, 0 disables waiting)": "Attendre la confirmation (en secondes, 0 désactive l'attente)",
     "google-sharedlocations2 adapter settings": "Paramètres d'adaptateur pour google-sharedlocations2",
+    "helpChromePath": "Nécessaire uniquement si le Chrome fourni avec l'adaptateur ne fonctionne pas sur votre système, par exemple sur ARM 32 bits.",
     "labelAccountHint": "Veuillez fournir les informations d'identification d'un compte Google ioBroker avec lequel vous partagez votre position à l'aide de l'application Google Maps. Il est fortement recommandé de créer un compte Google dédié à cet effet.",
     "labelChallengeHint": "Si Google demande une confirmation supplémentaire lors de la connexion (2FA, « Est-ce bien vous ? », « Choisissez le numéro affiché »), l'adaptateur garde le navigateur invisible ouvert pendant ce temps. Le numéro à choisir sur le téléphone est publié dans l'état info.loginPageText, une capture d'écran du navigateur dans info.loginScreenshot.",
     "labelRemoteDebuggingHint": "Uniquement pour le dépannage : ouvre un port de débogage Chrome DevTools pour le navigateur de connexion, afin de pouvoir l'observer et le contrôler. Le port est lié à localhost uniquement - accédez-y via un tunnel SSH, par exemple \"ssh -L 9222:localhost:9222 utilisateur@hote-iobroker\", puis ouvrez http://localhost:9222 dans Chrome. Toute personne pouvant atteindre ce port peut contrôler le navigateur et lire la session Google : laissez-le désactivé en fonctionnement normal."

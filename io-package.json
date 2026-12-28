@@ -208,6 +208,7 @@
     "googlePassword": "",
     "pollInterval": 60,
     "challengeTimeout": 120,
+    "chromePath": "",
     "remoteDebugging": false,
     "remoteDebuggingPort": 9222,
     "placesInstance": "",

@@ -82,6 +82,18 @@
                     "lg": 6,
                     "xl": 6
                 },
+                "chromePath": {
+                    "type": "text",
+                    "label": "Path to Chrome or Chromium (leave empty for automatic)",
+                    "help": "helpChromePath",
+                    "default": "",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
                 "_remoteDebuggingHint": {
                     "type": "staticText",
                     "label": "labelRemoteDebuggingHint",
