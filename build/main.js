@@ -128,17 +128,24 @@ class GoogleSharedlocations2 extends utils.Adapter {
             const fence = new Fence_1.Fence(fenceConfig.name, fenceConfig.latitude, fenceConfig.longitude, fenceConfig.radius, fenceConfig.user, fenceConfig.fenceId);
             if (fence.valid) {
                 this.fences.push(fence);
-                await this.setObjectNotExistsAsync(`fences.${fence.fenceId}`, {
+                const fenceStateId = `fences.${fence.fenceId}`;
+                await this.setObjectNotExistsAsync(fenceStateId, {
                     type: 'state',
                     common: {
                         name: `${fence.name}`,
                         type: 'boolean',
                         read: true,
                         write: false,
-                        role: 'sensor',
+                        role: 'sensor.presence',
                     },
                     native: {},
                 });
+                //older versions created the state with a role that no visualization recognizes. Only replace that
+                //one, so a role the user has chosen is kept.
+                const fenceObject = await this.getObjectAsync(fenceStateId);
+                if (fenceObject?.common.role === 'sensor') {
+                    await this.extendObjectAsync(fenceStateId, { common: { role: 'sensor.presence' } });
+                }
             }
             else {
                 this.log.warn(`Fence ${fenceConfig.name} is not valid and will be ignored.`);
