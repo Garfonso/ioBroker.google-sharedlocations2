@@ -74,6 +74,6 @@
   },
   "readmeFilename": "README.md",
   "allowScripts": {
-    "puppeteer@26.1.0": true
+    "puppeteer@26.3.0": true
   }
 }
