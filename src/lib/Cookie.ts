@@ -21,6 +21,8 @@ const DEFAULT_REMOTE_DEBUGGING_PORT = 9222;
  * away usable cookies. More names can be added if they turn out to be always present.
  */
 const REQUIRED_COOKIE_NAMES = ['SID'];
+/** Wait time before asking again, if new cookies got an answer without locations (see takeCookiesFromPage). */
+const EMPTY_RESPONSE_RETRY_DELAY = 5000;
 
 /**
  * Tells "we have no internet" apart from a real problem with the login or the cookies. puppeteer reports it
@@ -508,25 +510,49 @@ export class Cookie {
     }
 
     /**
-     * Read the cookies from the given page and store them in the states, if they look usable.
+     * Read the cookies from the given page and store them in the states, but only if Google really returns
+     * locations for them. Otherwise the previous cookies are kept, they might still work.
      * Closing the browser is up to the caller, use cleanUp() for that.
      *
      * @param page - puppeteer page
+     * @returns true if the new cookies work and were stored
      */
-    private async storeCookiesFromPage(page: Page): Promise<void> {
+    private async takeCookiesFromPage(page: Page): Promise<boolean> {
         //using deprecated function, but browser.cookies just does not work...???
         const cookies = await page.cookies();
         const browserCookies = await this.browser!.cookies();
         this.log.debug(`Got ${cookies.length} cookies from page, ${browserCookies.length} from browser.cookies().`);
 
-        this.cookies = cookies.filter(c => c.domain.includes('google')); //only keep google cookies, maybe some other cookies are set during login which we do not want to store.
+        const previousCookies = this.cookies;
+        const newCookies = cookies.filter(c => c.domain.includes('google')); //only keep google cookies, maybe some other cookies are set during login which we do not want to store.
+        this.cookies = newCookies;
         if (!this.isValid()) {
             this.log.warn('Cookie string seems too short, login probably failed!');
-            return;
+            this.cookies = previousCookies;
+            return false;
         }
-        this.log.info(`Obtained new cookies from Google login with length ${this.cookies.length}.`);
+
+        let results = await this.sendRequest();
+        if (!results && this.lastRequestReturnedNoLocations) {
+            //Google returns an empty list now and then although the cookies work (issue #70), so ask once more
+            //before throwing away the result of a login.
+            this.log.debug('No locations for the new cookies, asking once more.');
+            await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), EMPTY_RESPONSE_RETRY_DELAY));
+            results = await this.sendRequest();
+        }
+        if (!results) {
+            this.log.info('The new cookies do not return any locations, keeping the previous ones.');
+            //the user might have set a cookie by hand in the meantime, do not overwrite that.
+            if (this.cookies === newCookies) {
+                this.cookies = previousCookies;
+            }
+            return false;
+        }
+
+        this.log.info(`Obtained ${this.cookies.length} working cookies from the browser.`);
         await this.storeCookie();
         await this.clearBrowserState();
+        return true;
     }
 
     /**
@@ -581,9 +607,7 @@ export class Cookie {
             await new Promise(r => this.adapter.setTimeout(() => r(undefined), 5000));
             if (!page.url().includes('accounts.google.com')) {
                 this.log.debug('Browser logged in, refreshing cookie.');
-                await this.storeCookiesFromPage(page);
-                const results = await this.sendRequest();
-                if (results && results.length > 0) {
+                if (await this.takeCookiesFromPage(page)) {
                     await this.cleanUp();
                     return true;
                 }
@@ -675,10 +699,9 @@ export class Cookie {
             await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
             if (!page.url().includes('accounts.google.com')) {
                 logDebug('Already logged in, refreshing cookie.');
-                await this.storeCookiesFromPage(page);
+                const success = await this.takeCookiesFromPage(page);
                 await this.cleanUp();
-                const results = await this.sendRequest();
-                if (results && results.length > 0) {
+                if (success) {
                     this.log.info('Login successful with existing session, no need to fill in credentials.');
                     return true;
                 }
@@ -744,11 +767,10 @@ export class Cookie {
                 logDebug('navigating to google maps to load right cookies.');
                 await page.goto('https://www.google.com/maps');
                 logDebug('getting cookies.');
-                await this.storeCookiesFromPage(page);
+                const success = await this.takeCookiesFromPage(page);
                 await this.cleanUp();
-                const results = await this.sendRequest();
-                if (results && results.length > 0) {
-                    this.log.info('Login successful with existing session, no need to fill in credentials.');
+                if (success) {
+                    this.log.info('Login with username and password successful.');
                     return true;
                 }
             }

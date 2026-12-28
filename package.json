@@ -58,7 +58,7 @@
     "prepublishOnly": "npm run build",
     "check": "tsc --noEmit",
     "check:test": "tsc --noEmit -p tsconfig.test.json",
-    "test:ts": "mocha --config test/mocharc.custom.json src/**/*.test.ts",
+    "test:ts": "mocha --config test/mocharc.custom.json \"src/**/*.test.ts\"",
     "test:package": "mocha test/package --exit",
     "test:integration": "npm run build && mocha test/integration --exit",
     "test": "npm run test:ts && npm run test:package",
