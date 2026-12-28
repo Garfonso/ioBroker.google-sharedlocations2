@@ -218,9 +218,16 @@ class GoogleSharedlocations2 extends utils.Adapter {
         else {
             this._failedLoginAttempts += 1;
             const nextDelay = this.loginRetryDelay(this._failedLoginAttempts);
-            const hint = this.cookie.canLogin()
-                ? 'If this keeps failing, set a cookie manually in state info.currentCookies.'
-                : 'No username and password are configured, so please set a fresh cookie in state info.currentCookies.';
+            let hint = 'If this keeps failing, set a cookie manually in state info.currentCookies.';
+            if (!this.cookie.canLogin()) {
+                hint =
+                    'No username and password are configured, so please set a fresh cookie in state info.currentCookies.';
+            }
+            else if (this.cookie.isPasswordLoginStopped()) {
+                hint =
+                    'The password is not entered automatically anymore to protect the account. Set state ' +
+                        'info.currentCookies to an empty string to log in again, or set a fresh cookie there.';
+            }
             this.log.warn(`Could not obtain new cookies (${this._failedLoginAttempts} failed attempts in a row). ` +
                 `Trying again in ${Math.round(nextDelay / 60000)} minutes. ${hint}`);
         }
@@ -461,7 +468,9 @@ class GoogleSharedlocations2 extends utils.Adapter {
                 this._successFullPolls = 0;
                 this._emptyResponses = 0;
                 this.cookie.readCookieFromString(''); //clear old cookie
-                await this.cookie.loginToGetNewCookies(true);
+                this.cookie.allowPasswordLogin(); //the user asked for it
+                this._lastLoginAttempt = Date.now();
+                this._failedLoginAttempts = (await this.cookie.loginToGetNewCookies(true)) ? 0 : 1;
             }
             else {
                 this.log.info('Current cookies state was changed from outside the adapter, updating internal cookie store.');
@@ -471,6 +480,7 @@ class GoogleSharedlocations2 extends utils.Adapter {
                 this._emptyResponses = 0;
                 this._failedLoginAttempts = 0;
                 this._lastLoginAttempt = 0;
+                this.cookie.allowPasswordLogin();
             }
             if (this.cookie.isValid()) {
                 await this.sendRequest();

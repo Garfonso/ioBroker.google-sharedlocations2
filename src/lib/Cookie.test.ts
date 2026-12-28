@@ -87,3 +87,30 @@ describe('Cookie => taking cookies from the browser', () => {
         expect(current).to.match(/^old/);
     });
 });
+
+describe('Cookie => login with password', () => {
+    function createWithCredentials(): { cookie: any; browserStarts: () => number } {
+        const { cookie } = createCookie();
+        let starts = 0;
+        cookie.username = 'user';
+        cookie.password = 'secret';
+        cookie.refreshCookieWithBrowser = () => Promise.resolve(false);
+        cookie.startBrowser = () => {
+            starts += 1;
+            return Promise.resolve(undefined);
+        };
+        return { cookie, browserStarts: () => starts };
+    }
+
+    it('stops after too many failed logins until it is allowed again', async () => {
+        const { cookie, browserStarts } = createWithCredentials();
+        cookie.failedPasswordLogins = 4;
+        expect(await cookie.loginToGetNewCookies()).to.equal(false);
+        expect(cookie.isPasswordLoginStopped()).to.equal(true);
+        expect(browserStarts()).to.equal(0);
+
+        cookie.allowPasswordLogin();
+        await cookie.loginToGetNewCookies();
+        expect(browserStarts()).to.equal(1);
+    });
+});

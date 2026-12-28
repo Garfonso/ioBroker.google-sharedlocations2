@@ -59,6 +59,12 @@ const REQUIRED_COOKIE_NAMES = ['SID'];
 /** Wait time before asking again, if new cookies got an answer without locations (see takeCookiesFromPage). */
 const EMPTY_RESPONSE_RETRY_DELAY = 5000;
 /**
+ * How many logins with the password may fail in a row before the adapter stops entering it on its own. Every
+ * further attempt can cause another confirmation prompt on the phone or get the account blocked. The refresh
+ * with the browser needs no password and is still tried after that.
+ */
+const MAX_FAILED_PASSWORD_LOGINS = 4;
+/**
  * Tells "we have no internet" apart from a real problem with the login or the cookies. puppeteer reports it
  * as net::ERR_*, fetch throws "fetch failed" and carries the actual reason, for example EAI_AGAIN, in its
  * cause chain. Such an error says nothing about our cookies, so it must not trigger a login.
@@ -86,6 +92,10 @@ class Cookie {
     log;
     browser = null;
     browserInstallTried = false;
+    /** Logins in a row where the password was entered, but that did not lead to working cookies. */
+    failedPasswordLogins = 0;
+    /** The last login failed after the password, so the next one starts without the cookies of the browser. */
+    clearBrowserBeforeLogin = false;
     /** true if the last request failed because the network was unavailable, so not because of the cookies. */
     lastRequestFailedDueToNetwork = false;
     /**
@@ -485,6 +495,7 @@ class Cookie {
                 const locationData = JSON.parse(data);
                 const locations = locationData[0];
                 if (locations && locations.length > 0) {
+                    this.allowPasswordLogin();
                     await this.augmentCookieFromHeader(response.headers);
                     return locations;
                 }
@@ -611,12 +622,29 @@ class Cookie {
         return false;
     }
     /**
+     * Forget about failed logins with the password, so the adapter may enter it again. Called when the cookies
+     * work or when the user explicitly asks for a login.
+     */
+    allowPasswordLogin() {
+        this.failedPasswordLogins = 0;
+        this.clearBrowserBeforeLogin = false;
+    }
+    /**
+     * Whether the adapter stopped to log in with the password, because that failed too often.
+     *
+     * @returns true if only the user can start the next login with the password
+     */
+    isPasswordLoginStopped() {
+        return this.failedPasswordLogins >= MAX_FAILED_PASSWORD_LOGINS;
+    }
+    /**
      * Login to Google using puppeteer to get new cookies.
      *
      * @param forceLogin - if true, will try to login even if current cookie seems valid, default is false
      */
     async loginToGetNewCookies(forceLogin = false) {
         let currentStep;
+        let passwordEntered = false;
         try {
             // try to refresh cookie from browser session first:
             if (!forceLogin) {
@@ -648,6 +676,10 @@ class Cookie {
                 this.log.info('No Google username and password configured, so only the cookie refresh in the browser was possible.');
                 return false;
             }
+            if (this.isPasswordLoginStopped()) {
+                this.log.info(`Not entering the password again after ${this.failedPasswordLogins} failed logins, only the cookie refresh in the browser was tried.`);
+                return false;
+            }
             this.log.info('Trying to login to Google to get new cookies.');
             //testing puppeteer:
             const page = await this.startBrowser();
@@ -660,8 +692,8 @@ class Cookie {
                 currentStep = msg;
                 this.log.debug(msg);
             };
-            if (forceLogin) {
-                logDebug('Force login enabled, clearing cookies and local storage.');
+            if (forceLogin || this.clearBrowserBeforeLogin) {
+                logDebug('Starting from scratch, clearing cookies and local storage.');
                 const cookies = await this.browser.cookies();
                 await this.browser.deleteCookie(...cookies);
             }
@@ -714,6 +746,8 @@ class Cookie {
                 //do we need to  wait until page is loaded / rendered here?
                 await page.locator('input[type="password"]').fill(password);
                 logDebug('clicking password next button.');
+                passwordEntered = true;
+                this.failedPasswordLogins += 1; //reset as soon as the cookies work
                 await page.locator('#passwordNext').click();
                 //await page.waitForNetworkIdle({ idleTime: 2000 }); -> does never happen in headless.. :-/
                 logDebug('waiting for page to load after password, currently waiting fixed 3 seconds, because network never gets idle?');
@@ -775,7 +809,12 @@ class Cookie {
             // try to close browser if open
             await this.cleanUp();
         }
-        // ok, somehow everything failed -> see if we can retry:
+        if (passwordEntered) {
+            // Do not enter the password a second time right away. The caller tries again later.
+            this.clearBrowserBeforeLogin = true;
+            return false;
+        }
+        // ok, somehow everything failed before we got to the password -> see if we can retry:
         if (!forceLogin && this.canLogin()) {
             this.log.info('Retrying to login with user & password.');
             return this.loginToGetNewCookies(true);
