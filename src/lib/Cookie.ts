@@ -66,6 +66,16 @@ export function isLoginPage(url: string): boolean {
 }
 
 /**
+ * Find the system library Chrome could not load in the error of a failed start.
+ *
+ * @param message - error message of puppeteer, contains the output of Chrome
+ * @returns name of the library or undefined if the start failed for another reason
+ */
+export function findMissingLibrary(message: string): string | undefined {
+    return /error while loading shared libraries: ([^\s:]+)/.exec(message)?.[1];
+}
+
+/**
  * Helper class to manage Google cookies.
  */
 export class Cookie {
@@ -366,6 +376,14 @@ export class Cookie {
             }
             const message = (e as Error).message;
             this.log.error(`Could not launch browser: ${message}`);
+            const missingLibrary = findMissingLibrary(message);
+            if (missingLibrary) {
+                this.log.error(
+                    `Chrome is installed, but the system library ${missingLibrary} it needs is missing. This is typical ` +
+                        `for Docker containers and minimal systems. Install the missing libraries with the package ` +
+                        `manager of the system, see https://pptr.dev/troubleshooting for a list.`,
+                );
+            }
             try {
                 await this.browser?.close();
             } catch {

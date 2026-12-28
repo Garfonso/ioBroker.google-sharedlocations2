@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { Cookie, isLoginPage } from './Cookie';
+import { Cookie, findMissingLibrary, isLoginPage } from './Cookie';
 
 const LONG_VALUE = 'x'.repeat(60);
 
@@ -129,5 +129,15 @@ describe('isLoginPage', () => {
         expect(isLoginPage('https://www.google.com/maps?from=https://accounts.google.com/')).to.equal(false);
         expect(isLoginPage('about:blank')).to.equal(false);
         expect(isLoginPage('')).to.equal(false);
+    });
+});
+
+describe('findMissingLibrary', () => {
+    it('returns the library Chrome could not load', () => {
+        const message =
+            'Failed to launch the browser process: Code: 127\n\nstderr:\n/opt/chrome: error while loading shared ' +
+            'libraries: libnss3.so: cannot open shared object file: No such file or directory';
+        expect(findMissingLibrary(message)).to.equal('libnss3.so');
+        expect(findMissingLibrary('Could not find Chrome (ver. 159.0.8154.59).')).to.equal(undefined);
     });
 });
