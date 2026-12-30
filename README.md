@@ -46,6 +46,9 @@ Copyright and trademark of Google are property of Google.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Garfonso/Claude) fixed: the login got stuck if Google asked for a passkey. The login browser now tells Google that it has no passkeys, and if Google still prefers another method the adapter chooses the password.
+
 ### 0.6.0 (2026-12-28)
 * (Garfonso/Claude) updated puppeteer to 26.3 and @iobroker/adapter-core to 3.5.
 * (Garfonso/Claude) fences now have the role sensor.presence, so visualizations and voice assistants can recognize them as presence sensors. Existing fences are updated.

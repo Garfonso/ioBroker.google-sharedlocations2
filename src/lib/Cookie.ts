@@ -23,6 +23,15 @@ const DEFAULT_REMOTE_DEBUGGING_PORT = 9222;
 const REQUIRED_COOKIE_NAMES = ['SID'];
 /** Where a Chromium of the system usually is. Used on 32-bit ARM, because there is no Chrome to download for it. */
 const SYSTEM_CHROMIUM_PATHS = ['/usr/bin/chromium', '/usr/bin/chromium-browser'];
+/** The visible password field. Google also puts a hidden one into other pages of the login. */
+const PASSWORD_INPUT = 'input[type="password"]:not([aria-hidden="true"])';
+/** How long to wait for the password field after a page change, before looking for another way to get there. */
+const PASSWORD_PAGE_TIMEOUT = 10000;
+/** Button that leads to the list of login methods. The login is opened in German, English is just in case. */
+const ANOTHER_WAY_TEXT = /ander(e|en|er) (option|methode|möglichkeit|weg)|weitere optionen|try another way|more ways/i;
+/** Entry for the password in that list. Must not match "forgot password". */
+const USE_PASSWORD_TEXT =
+    /passwort (eingeben|verwenden)|(gib|geben sie) (dein|ihr) passwort|(enter|use) your password/i;
 /** Wait time before asking again, if new cookies got an answer without locations (see takeCookiesFromPage). */
 const EMPTY_RESPONSE_RETRY_DELAY = 5000;
 /**
@@ -356,6 +365,7 @@ export class Cookie {
             await page.evaluateOnNewDocument(() => {
                 Object.defineProperty(navigator, 'webdriver', { get: () => false });
             });
+            await this.hidePasskeySupport(page);
             //derive the spoofed user agent from the Chrome we actually run, a version mismatch between the
             //user agent and the real browser is an obvious bot detection signal. Also keeps working after
             //puppeteer upgrades that bring a new Chrome.
@@ -409,6 +419,92 @@ export class Cookie {
             }
             return undefined;
         }
+    }
+
+    /**
+     * Make the browser look like one without support for passkeys. The passkey of the user is on another device,
+     * so it can never be used here. And while a page waits for a passkey, the invisible Chrome ignores all
+     * clicks, so there would be no way to choose another login method either.
+     *
+     * @param page - puppeteer page, before anything is loaded
+     */
+    private async hidePasskeySupport(page: Page): Promise<void> {
+        await page.evaluateOnNewDocument(() => {
+            //runs in the browser, typed locally because the adapter is compiled without the DOM library.
+            const win = globalThis as any;
+            delete win.PublicKeyCredential;
+            //in case the page asks for a passkey anyway, answer at once instead of waiting forever
+            const container = win.CredentialsContainer?.prototype;
+            for (const method of ['get', 'create']) {
+                const original = container?.[method];
+                if (original) {
+                    container[method] = function (options?: { publicKey?: unknown }) {
+                        return options?.publicKey
+                            ? Promise.reject(new win.DOMException('Not supported', 'NotSupportedError') as Error)
+                            : original.call(this, options);
+                    };
+                }
+            }
+        });
+    }
+
+    /**
+     * Click the first visible button, link or list entry with a matching text.
+     *
+     * @param page - puppeteer page
+     * @param pattern - text to look for
+     * @returns true if there was something to click
+     */
+    private async clickByText(page: Page, pattern: RegExp): Promise<boolean> {
+        return page.evaluate(
+            (source, flags) => {
+                //only the function text gets into the browser, so everything it needs has to be a parameter
+                const regex = new RegExp(source, flags);
+                const elements: any[] = Array.from(
+                    (globalThis as any).document.querySelectorAll('button, a, [role="button"], [role="link"], li'),
+                );
+                const matches = elements.filter(e => e.offsetParent !== null && regex.test(e.innerText || ''));
+                //a list entry can contain the real button, so take the innermost element
+                const element = matches.find(e => !matches.some(other => other !== e && e.contains(other)));
+                element?.click();
+                return !!element;
+            },
+            pattern.source,
+            pattern.flags,
+        );
+    }
+
+    /**
+     * Wait for the password field. If Google prefers another login method, choose the password instead.
+     *
+     * @param page - puppeteer page, after the username was entered
+     * @returns true if the password can be entered now
+     */
+    private async openPasswordPage(page: Page): Promise<boolean> {
+        const waitForField = (): Promise<boolean> =>
+            page.waitForSelector(PASSWORD_INPUT, { visible: true, timeout: PASSWORD_PAGE_TIMEOUT }).then(
+                () => true,
+                e => {
+                    this.log.debug(`No password field: ${(e as Error).message}`);
+                    return false;
+                },
+            );
+
+        if (await waitForField()) {
+            return true;
+        }
+        if (this.stopped || !isLoginPage(page.url())) {
+            return false;
+        }
+        this.log.debug('Google does not ask for the password, trying to choose it as login method.');
+        if (await this.clickByText(page, ANOTHER_WAY_TEXT)) {
+            await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
+        }
+        //the list of methods can also be shown right away
+        if (!(await this.clickByText(page, USE_PASSWORD_TEXT))) {
+            this.log.debug('The password is not offered as login method.');
+        }
+        return waitForField();
     }
 
     /**
@@ -876,22 +972,29 @@ export class Cookie {
                     this.log.debug(`Network did not get idle: ${(e as Error).message}`);
                 }
 
-                logDebug('filling in password.');
-                //do we need to  wait until page is loaded / rendered here?
-                await page.locator('input[type="password"]').fill(password);
-                logDebug('clicking password next button.');
-                passwordEntered = true;
-                this.failedPasswordLogins += 1; //reset as soon as the cookies work
-                await page.locator('#passwordNext').click();
-                //await page.waitForNetworkIdle({ idleTime: 2000 }); -> does never happen in headless.. :-/
-                logDebug(
-                    'waiting for page to load after password, currently waiting fixed 3 seconds, because network never gets idle?',
-                );
-                await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
+                logDebug('looking for the password field.');
+                if (await this.openPasswordPage(page)) {
+                    logDebug('filling in password.');
+                    await page.locator(PASSWORD_INPUT).fill(password);
+                    logDebug('clicking password next button.');
+                    passwordEntered = true;
+                    this.failedPasswordLogins += 1; //reset as soon as the cookies work
+                    await page.locator('#passwordNext').click();
+                    //await page.waitForNetworkIdle({ idleTime: 2000 }); -> does never happen in headless.. :-/
+                    logDebug(
+                        'waiting for page to load after password, currently waiting fixed 3 seconds, because network never gets idle?',
+                    );
+                    await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
+                } else if (isLoginPage(page.url())) {
+                    //Without a password field all we can do is to show the user what Google wants. That can be a
+                    //confirmation on the phone, so it counts as a login attempt like entering the password.
+                    this.failedPasswordLogins += 1;
+                    this.log.warn('Google does not offer to log in with the password, see state info.loginPageText.');
+                }
 
                 //still on the login page -> Google asks for something else, most likely a 2FA confirmation.
                 if (isLoginPage(page.url())) {
-                    logDebug('Still on login page after password, Google seems to want a confirmation.');
+                    logDebug('Still on login page, Google seems to want a confirmation.');
                     const timeout = this.adapter.config.challengeTimeout ?? DEFAULT_CHALLENGE_TIMEOUT_SECONDS;
                     let confirmed = false;
                     if (timeout > 0) {
