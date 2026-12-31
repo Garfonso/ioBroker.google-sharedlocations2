@@ -1,5 +1,6 @@
 import { expect } from 'chai';
-import { Cookie, findMissingLibrary, isLoginPage } from './Cookie';
+import { Cookie, findMissingLibrary } from './Cookie';
+import { isLoginPage } from './loginPage';
 
 const LONG_VALUE = 'x'.repeat(60);
 

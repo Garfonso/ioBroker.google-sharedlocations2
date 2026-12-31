@@ -5,6 +5,8 @@ import { access, mkdir, readFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as path from 'node:path';
+import { isLoginPage } from './loginPage';
+import { RemoteControl } from './RemoteControl';
 
 const execFileAsync = promisify(execFile);
 
@@ -12,6 +14,8 @@ const execFileAsync = promisify(execFile);
 const LOGIN_SCREENSHOT_FILE = 'login/current.png';
 /** Fallback for how long to keep the browser open while the user confirms a Google challenge, if not configured. */
 const DEFAULT_CHALLENGE_TIMEOUT_SECONDS = 120;
+/** Minimum for the same, if the user started the login in the settings and is about to operate the browser. */
+const INTERACTIVE_TIMEOUT_SECONDS = 300;
 /** Fallback remote debugging port, if remote debugging is enabled but no port is configured. */
 const DEFAULT_REMOTE_DEBUGGING_PORT = 9222;
 /**
@@ -62,21 +66,6 @@ function isNetworkError(e: unknown): boolean {
 }
 
 /**
- * Check whether the browser is on the Google login. Compares the host name, because other pages can carry the
- * address of the login in a parameter.
- *
- * @param url - address of the current page
- * @returns true if this is a page of the Google login
- */
-export function isLoginPage(url: string): boolean {
-    try {
-        return new URL(url).hostname === 'accounts.google.com';
-    } catch {
-        return false;
-    }
-}
-
-/**
  * Find the system library Chrome could not load in the error of a failed start.
  *
  * @param message - error message of puppeteer, contains the output of Chrome
@@ -96,6 +85,8 @@ export class Cookie {
     adapter: GoogleSharedlocations2;
     log;
     private browser: Browser | null = null;
+    /** Lets the user operate the browser while the login waits for a confirmation. */
+    readonly remote = new RemoteControl();
     private browserInstallTried = false;
     /** Set on unload, so nothing starts a browser or keeps waiting for the user anymore. */
     private stopped = false;
@@ -632,24 +623,33 @@ export class Cookie {
      * @returns true if the browser left accounts.google.com, i.e. the challenge was answered
      */
     private async waitForLoginChallenge(page: Page, timeoutSeconds: number): Promise<boolean> {
+        this.remote.begin(page, timeoutSeconds);
+        try {
+            return await this.waitForUser(page, timeoutSeconds);
+        } finally {
+            this.remote.end();
+        }
+    }
+
+    private async waitForUser(page: Page, timeoutSeconds: number): Promise<boolean> {
         this.log.warn(
             `Google wants an additional confirmation. The number to choose on your phone is in state ` +
                 `info.loginPageText, a screenshot of the browser in /files/${this.adapter.namespace}/${LOGIN_SCREENSHOT_FILE}. ` +
+                `You can also operate the browser in the login settings of the instance. ` +
                 `Waiting up to ${timeoutSeconds}s for the confirmation.`,
         );
-        const deadline = Date.now() + timeoutSeconds * 1000;
-        let poll = 0;
-        while (Date.now() < deadline && !this.stopped) {
+        let nextCapture = 0;
+        while (!this.remote.isExpired() && !this.stopped) {
             if (!isLoginPage(page.url())) {
                 this.log.info('Confirmation accepted, continuing login.');
                 return true;
             }
             //refresh screenshot and text every 15s, the shown challenge can change while we wait
-            if (poll % 3 === 0) {
+            if (Date.now() >= nextCapture) {
+                nextCapture = Date.now() + 15000;
                 await this.captureBrowserState(page, 'Google wants an additional confirmation');
             }
-            poll++;
-            await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 5000));
+            await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 1000));
         }
         if (this.stopped) {
             return false;
@@ -839,6 +839,67 @@ export class Cookie {
     }
 
     /**
+     * Enter username and password on the login page.
+     *
+     * @param page - puppeteer page with the Google login
+     * @param username - username to enter
+     * @param password - password to enter
+     * @param logDebug - logs and remembers the current step
+     */
+    private async enterCredentials(
+        page: Page,
+        username: string,
+        password: string,
+        logDebug: (msg: string) => void,
+    ): Promise<void> {
+        let accountChosen = false;
+        try {
+            logDebug('Trying to click on username, if user was logged in before.');
+            const userElement = await page.$(`[data-email="${username.replace(/["\\]/g, '\\$&')}"]`);
+            if (userElement) {
+                await userElement.click();
+                accountChosen = true;
+            }
+        } catch (e: any) {
+            logDebug(`Could not click on the known user (${e}).`);
+        }
+        if (!accountChosen) {
+            logDebug('No user element found, filling in username.');
+            await page.locator('#identifierId').fill(username);
+            //only this page has a next button, choosing a known account leads directly to the password.
+            logDebug('clicking user next button.');
+            await page.locator('#identifierNext').click();
+        }
+        //waiting for #password fails in headles.. :-(
+        logDebug('waiting for network idle before filling password');
+        try {
+            await page.waitForNetworkIdle({ idleTime: 2000 });
+        } catch (e) {
+            //not fatal, filling in the password waits for the input field anyway
+            this.log.debug(`Network did not get idle: ${(e as Error).message}`);
+        }
+
+        logDebug('looking for the password field.');
+        if (await this.openPasswordPage(page)) {
+            logDebug('filling in password.');
+            await page.locator(PASSWORD_INPUT).fill(password);
+            logDebug('clicking password next button.');
+            this.failedPasswordLogins += 1; //reset as soon as the cookies work
+            await page.locator('#passwordNext').click();
+            //await page.waitForNetworkIdle({ idleTime: 2000 }); -> does never happen in headless.. :-/
+            logDebug(
+                'waiting for page to load after password, currently waiting fixed 3 seconds, because network never gets idle?',
+            );
+            await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
+        } else if (isLoginPage(page.url())) {
+            //Without a password field all we can do is to show the user what Google wants. That can be a
+            //confirmation on the phone, so it counts as a login attempt like entering the password.
+            this.failedPasswordLogins += 1;
+            this.log.warn('Google does not offer to log in with the password, see state info.loginPageText.');
+        }
+    }
+
+    /**
      * Forget about failed logins with the password, so the adapter may enter it again. Called when the cookies
      * work or when the user explicitly asks for a login.
      */
@@ -860,10 +921,11 @@ export class Cookie {
      * Login to Google using puppeteer to get new cookies.
      *
      * @param forceLogin - if true, will try to login even if current cookie seems valid, default is false
+     * @param interactive - if true, the user is there to operate the browser, so the login is also possible without username and password. Default is false.
      */
-    async loginToGetNewCookies(forceLogin: boolean = false): Promise<boolean> {
+    async loginToGetNewCookies(forceLogin: boolean = false, interactive: boolean = false): Promise<boolean> {
         let currentStep;
-        let passwordEntered = false;
+        const failedLoginsBefore = this.failedPasswordLogins;
         try {
             // try to refresh cookie from browser session first:
             if (!forceLogin) {
@@ -888,7 +950,7 @@ export class Cookie {
             //read into locals so the rest of the method can rely on them being set
             const username = this.username;
             const password = this.password;
-            if (!username || !password) {
+            if (!interactive && (!username || !password)) {
                 //Running without credentials is a supported setup (see "Use a cookie" in the README), so this is
                 //not a misconfiguration we should warn about. Refreshing the cookie in the browser above was all
                 //we could do here.
@@ -945,57 +1007,27 @@ export class Cookie {
                     return true;
                 }
             } else {
-                let accountChosen = false;
-                try {
-                    logDebug('Trying to click on username, if user was logged in before.');
-                    const userElement = await page.$(`[data-email="${username.replace(/["\\]/g, '\\$&')}"]`);
-                    if (userElement) {
-                        await userElement.click();
-                        accountChosen = true;
+                if (username && password) {
+                    try {
+                        await this.enterCredentials(page, username, password, logDebug);
+                    } catch (e) {
+                        if (!interactive || this.stopped || isNetworkError(e)) {
+                            throw e;
+                        }
+                        //a page we do not know, but the user is there and can go on by hand
+                        this.log.info(`Could not log in automatically: ${(e as Error).message}`);
                     }
-                } catch (e: any) {
-                    logDebug(`Could not click on the known user (${e}).`);
-                }
-                if (!accountChosen) {
-                    logDebug('No user element found, filling in username.');
-                    await page.locator('#identifierId').fill(username);
-                    //only this page has a next button, choosing a known account leads directly to the password.
-                    logDebug('clicking user next button.');
-                    await page.locator('#identifierNext').click();
-                }
-                //waiting for #password fails in headles.. :-(
-                logDebug('waiting for network idle before filling password');
-                try {
-                    await page.waitForNetworkIdle({ idleTime: 2000 });
-                } catch (e) {
-                    //not fatal, filling in the password waits for the input field anyway
-                    this.log.debug(`Network did not get idle: ${(e as Error).message}`);
-                }
-
-                logDebug('looking for the password field.');
-                if (await this.openPasswordPage(page)) {
-                    logDebug('filling in password.');
-                    await page.locator(PASSWORD_INPUT).fill(password);
-                    logDebug('clicking password next button.');
-                    passwordEntered = true;
-                    this.failedPasswordLogins += 1; //reset as soon as the cookies work
-                    await page.locator('#passwordNext').click();
-                    //await page.waitForNetworkIdle({ idleTime: 2000 }); -> does never happen in headless.. :-/
-                    logDebug(
-                        'waiting for page to load after password, currently waiting fixed 3 seconds, because network never gets idle?',
-                    );
-                    await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 3000));
-                } else if (isLoginPage(page.url())) {
-                    //Without a password field all we can do is to show the user what Google wants. That can be a
-                    //confirmation on the phone, so it counts as a login attempt like entering the password.
-                    this.failedPasswordLogins += 1;
-                    this.log.warn('Google does not offer to log in with the password, see state info.loginPageText.');
+                } else {
+                    logDebug('No username and password configured, the user has to log in by hand.');
                 }
 
                 //still on the login page -> Google asks for something else, most likely a 2FA confirmation.
                 if (isLoginPage(page.url())) {
                     logDebug('Still on login page, Google seems to want a confirmation.');
-                    const timeout = this.adapter.config.challengeTimeout ?? DEFAULT_CHALLENGE_TIMEOUT_SECONDS;
+                    let timeout = this.adapter.config.challengeTimeout ?? DEFAULT_CHALLENGE_TIMEOUT_SECONDS;
+                    if (interactive) {
+                        timeout = Math.max(timeout, INTERACTIVE_TIMEOUT_SECONDS);
+                    }
                     let confirmed = false;
                     if (timeout > 0) {
                         confirmed = await this.waitForLoginChallenge(page, timeout);
@@ -1026,7 +1058,7 @@ export class Cookie {
                 const success = await this.takeCookiesFromPage(page);
                 await this.cleanUp();
                 if (success) {
-                    this.log.info('Login with username and password successful.');
+                    this.log.info('Login successful.');
                     return true;
                 }
             }
@@ -1058,17 +1090,26 @@ export class Cookie {
             // try to close browser if open
             await this.cleanUp();
         }
-        if (passwordEntered) {
+        if (this.failedPasswordLogins > failedLoginsBefore) {
             // Do not enter the password a second time right away. The caller tries again later.
             this.clearBrowserBeforeLogin = true;
             return false;
         }
         // ok, somehow everything failed before we got to the password -> see if we can retry:
-        if (!forceLogin && this.canLogin()) {
+        if (!this.stopped && !forceLogin && this.canLogin()) {
             this.log.info('Retrying to login with user & password.');
             return this.loginToGetNewCookies(true);
         }
         return false;
+    }
+
+    /**
+     * Whether the browser is in use.
+     *
+     * @returns true if no other login or refresh can start right now
+     */
+    isBrowserRunning(): boolean {
+        return !!this.browser;
     }
 
     /**

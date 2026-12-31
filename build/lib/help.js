@@ -8,6 +8,8 @@ exports.COMMANDS = [
     { command: 'getPersons', write: false, standard: 'presence.getPersons' },
     { command: 'getHealth', write: false },
     { command: 'getFences', write: false },
+    { command: 'getRemoteLoginUrl', write: false },
+    { command: 'remoteLogin', write: true },
     { command: 'getUsers', write: false },
 ];
 /** Description of the adapter for AI agents and authors of scripts, see the message "help" in the ioBroker docs. */
@@ -26,7 +28,7 @@ Commands (sendTo google-sharedlocations2.0):
 - getHealth {}: problems with the Google login that the user has to repair; answer
   [{check, severity, lens, title, message}] with title and message as {en, de, ...}, an empty list if all is fine
 - help {}: this text; answer {help, commands}
-- getUsers, getFences: for the settings, not for agents
+- getUsers, getFences, getRemoteLoginUrl, remoteLogin: for the settings, not for agents
 
 The commands getLocation and getPersons follow the shared catalog of sendTo commands (presence.getLocation,
 presence.getPersons).

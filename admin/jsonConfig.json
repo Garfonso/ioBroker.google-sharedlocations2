@@ -57,6 +57,29 @@
             "type": "panel",
             "label": "Login Settings",
             "items": {
+                "_remoteLoginHint": {
+                    "type": "staticText",
+                    "label": "labelRemoteLoginHint",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_remoteLogin": {
+                    "type": "iframeSendTo",
+                    "command": "getRemoteLoginUrl",
+                    "innerStyle": {
+                        "height": "60px"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
                 "_challengeHint": {
                     "type": "staticText",
                     "label": "labelChallengeHint",

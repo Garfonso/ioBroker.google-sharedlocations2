@@ -29,6 +29,11 @@ Sometimes there are issues with login. Since the adapter just opens a browser an
 
 You can even leave username & password empty in the configuration and then the adapter will try to keep that cookie working as good as possible (similar to my fork of the old google-sharedlocations-Adapter) without ever trying to login (but using the browser from time to time to load the whole page, seems to help with staying logged in). 
 
+### Log in from the settings
+The tab with the login settings has a button to log in. If Google asks for something the adapter can not do on its own, for example a code, the login browser appears there and you can click and type in it. It also works without username and password in the settings, then you log in completely by hand and the adapter only keeps the cookies.
+
+A passkey can not be used, because it is on another device than the browser. Choose another way to log in if Google offers it. What you type is sent directly to the adapter and is neither stored nor logged. Open admin with HTTPS if others can read the traffic in your network.
+
 ### Chrome
 The adapter downloads its own Chrome. If that one does not run on your system, enter the path of another Chrome or Chromium in the login settings. On 32-bit ARM there is no Chrome to download, so install Chromium with the package manager of your system. The adapter finds it in `/usr/bin` on its own.
 
@@ -66,6 +71,7 @@ Copyright and trademark of Google are property of Google.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Garfonso/Claude) added the login to the settings of the instance: a button starts it, and if Google asks for something the login browser can be operated there with mouse and keyboard. Also works without username and password in the settings.
 * (Garfonso/Claude) added the message "getHealth": the system health of admin shows if the login was stopped or the cookie does not work anymore.
 * (Garfonso/Claude) added a setting for which geofence is home. It creates states for each person that show whether they are at home and when they came and left, and the message "getPersons" answers who is at home.
 * (Garfonso/Claude) added the messages "help", which describes the adapter for scripts and AI agents, and "getLocation", which answers where a person is. Unknown messages get an error as answer now instead of none.

@@ -1,0 +1,153 @@
+<!doctype html>
+<!-- Login to Google in the instance settings. Idea and first version from ioBroker.familylink by ipod86 (MIT). -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Google login</title>
+<script src="../../lib/js/socket.io.js"></script>
+<style>
+html { color-scheme: light; }
+html.dark { color-scheme: dark; color: #eee; }
+body { margin: 0; padding: 4px; font: 14px Roboto, Arial, sans-serif; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+button, input { font: inherit; padding: 6px 10px; }
+#text { flex: 1 1 160px; max-width: 320px; }
+#status { font-weight: bold; }
+#error { color: #d32f2f; }
+#screen { display: block; width: 100%; max-width: 800px; border: 1px solid #888; cursor: crosshair; }
+#screen.busy { opacity: 0.5; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="bar">
+    <button id="start"></button><button id="cancel" hidden></button><span id="status"></span><span id="error"></span>
+</div>
+<div id="remote" hidden>
+    <form class="bar" id="form" autocomplete="off">
+        <input id="text" type="password" autocomplete="new-password" maxlength="500">
+        <button type="button" id="show">👁</button>
+        <button type="submit" id="send"></button>
+        <button type="button" data-key="Enter">Enter ↵</button>
+        <button type="button" data-key="Tab">Tab ⇥</button>
+        <button type="button" data-key="Backspace">⌫</button>
+        <button type="button" data-scroll="300">▼</button>
+        <button type="button" data-scroll="-300">▲</button>
+        <button type="button" id="back"></button>
+    </form>
+    <img id="screen" alt="">
+</div>
+<script>
+// start, cancel, type, back, placeholder, logged in, not logged in, running, waiting, success, failed, no connection
+const TEXTS = {
+    en: ['Log in now', 'Cancel', 'Type', '↩ Page back', 'Click into a field, then type here', 'Logged in', 'Not logged in', 'Login is running …', 'Google is waiting for you', 'Login successful', 'Login failed, see the log for details', 'No connection to the instance'],
+    de: ['Jetzt anmelden', 'Abbrechen', 'Tippen', '↩ Seite zurück', 'Feld anklicken, dann hier tippen', 'Angemeldet', 'Nicht angemeldet', 'Anmeldung läuft …', 'Google wartet auf eine Eingabe', 'Anmeldung erfolgreich', 'Anmeldung fehlgeschlagen, Details im Log', 'Keine Verbindung zur Instanz'],
+    es: ['Iniciar sesión ahora', 'Cancelar', 'Escribir', '↩ Página atrás', 'Haga clic en un campo y escriba aquí', 'Sesión iniciada', 'Sesión no iniciada', 'Iniciando sesión …', 'Google le está esperando', 'Inicio de sesión correcto', 'Error al iniciar sesión, detalles en el registro', 'Sin conexión con la instancia'],
+    fr: ['Se connecter maintenant', 'Annuler', 'Saisir', '↩ Page précédente', 'Cliquez dans un champ, puis tapez ici', 'Connecté', 'Non connecté', 'Connexion en cours …', 'Google vous attend', 'Connexion réussie', 'Échec de la connexion, détails dans le journal', "Pas de connexion à l'instance"],
+    it: ['Accedi ora', 'Annulla', 'Digita', '↩ Pagina indietro', 'Cliccare su un campo, poi digitare qui', 'Accesso effettuato', 'Accesso non effettuato', 'Accesso in corso …', 'Google è in attesa', 'Accesso riuscito', 'Accesso non riuscito, dettagli nel log', "Nessuna connessione all'istanza"],
+    nl: ['Nu aanmelden', 'Annuleren', 'Typen', '↩ Pagina terug', 'Klik op een veld en typ hier', 'Aangemeld', 'Niet aangemeld', 'Bezig met aanmelden …', 'Google wacht op u', 'Aanmelden gelukt', 'Aanmelden mislukt, details in het log', 'Geen verbinding met de instantie'],
+    pl: ['Zaloguj teraz', 'Anuluj', 'Wpisz', '↩ Poprzednia strona', 'Kliknij pole, potem pisz tutaj', 'Zalogowano', 'Nie zalogowano', 'Trwa logowanie …', 'Google czeka na Ciebie', 'Logowanie udane', 'Logowanie nieudane, szczegóły w logu', 'Brak połączenia z instancją'],
+    pt: ['Iniciar sessão agora', 'Cancelar', 'Escrever', '↩ Página anterior', 'Clique num campo e escreva aqui', 'Sessão iniciada', 'Sessão não iniciada', 'A iniciar sessão …', 'O Google está à sua espera', 'Sessão iniciada com êxito', 'Falha ao iniciar sessão, detalhes no log', 'Sem ligação à instância'],
+    ru: ['Войти сейчас', 'Отмена', 'Ввести', '↩ Назад', 'Нажмите на поле, затем печатайте здесь', 'Вход выполнен', 'Вход не выполнен', 'Выполняется вход …', 'Google ждёт вас', 'Вход выполнен успешно', 'Не удалось войти, подробности в логе', 'Нет связи с экземпляром'],
+    uk: ['Увійти зараз', 'Скасувати', 'Ввести', '↩ Назад', 'Натисніть на поле, потім пишіть тут', 'Вхід виконано', 'Вхід не виконано', 'Виконується вхід …', 'Google чекає на вас', 'Вхід успішний', 'Не вдалося увійти, подробиці в журналі', "Немає зв'язку з екземпляром"],
+    'zh-cn': ['立即登录', '取消', '输入', '↩ 返回', '点击输入框，然后在此输入', '已登录', '未登录', '正在登录…', 'Google 正在等待您的操作', '登录成功', '登录失败，详情请查看日志', '无法连接到实例'],
+};
+const params = new URLSearchParams(location.search);
+const [START, CANCEL, TYPE, BACK, PLACEHOLDER, LOGGED_IN, LOGGED_OUT, RUNNING, WAITING, SUCCESS, FAILED, OFFLINE] = TEXTS[params.get('lang')] || TEXTS.en;
+const instance = `google-sharedlocations2.${parseInt(params.get('instance'), 10) || 0}`;
+const el = id => document.getElementById(id);
+el('start').textContent = START;
+el('cancel').textContent = CANCEL;
+el('send').textContent = TYPE;
+el('back').textContent = BACK;
+el('text').placeholder = PLACEHOLDER;
+try {
+    document.documentElement.classList.toggle('dark', localStorage.getItem('App.themeName') === 'dark');
+} catch { /* storage not available */ }
+
+const socket = io.connect('/', { path: '/socket.io' });
+let timer;
+let counter = 0;
+
+// make the frame as high as its content, so there is no empty space while nothing happens
+function fit() {
+    try {
+        if (window.frameElement) {
+            window.frameElement.style.border = 'none';
+            window.frameElement.style.height = `${document.body.offsetHeight + 4}px`;
+        }
+    } catch { /* not embedded in admin */ }
+}
+
+function show(state) {
+    const waiting = state.phase === 'waiting';
+    const idle = state.phase === 'idle';
+    el('start').hidden = !idle;
+    el('cancel').hidden = !waiting;
+    el('remote').hidden = !waiting;
+    el('error').textContent = state.error || '';
+    if (waiting) {
+        el('status').textContent = WAITING;
+    } else if (!idle) {
+        el('status').textContent = state.phase === 'running' ? RUNNING : OFFLINE;
+    } else {
+        el('status').textContent =
+            state.result === 'failed' ? FAILED : state.result === 'success' && state.loggedIn ? SUCCESS : state.loggedIn ? LOGGED_IN : LOGGED_OUT;
+    }
+    if (state.image) {
+        el('screen').src = state.image;
+    } else if (!waiting) {
+        el('screen').removeAttribute('src');
+        el('text').value = '';
+    }
+    el('screen').classList.remove('busy');
+    fit();
+}
+
+function send(message) {
+    clearTimeout(timer);
+    const id = ++counter;
+    if (message.action !== 'state') {
+        el('screen').classList.add('busy');
+    }
+    // without an answer the instance is probably not running
+    timer = setTimeout(() => {
+        show({ phase: 'offline' });
+        send({ action: 'state' });
+    }, 30000);
+    socket.emit('sendTo', instance, 'remoteLogin', message, state => {
+        if (id !== counter) {
+            return; // there is a newer action, its answer is more up to date
+        }
+        clearTimeout(timer);
+        state = state && typeof state === 'object' ? state : {};
+        show(state.phase ? state : { phase: 'offline', error: state.error });
+        timer = setTimeout(() => send({ action: 'state' }), state.phase === 'waiting' ? 1500 : state.phase === 'running' ? 1000 : 5000);
+    });
+}
+
+el('start').onclick = () => send({ action: 'start' });
+el('cancel').onclick = () => send({ action: 'cancel' });
+el('back').onclick = () => send({ action: 'back' });
+el('show').onclick = () => (el('text').type = el('text').type === 'password' ? 'text' : 'password');
+el('form').onsubmit = e => {
+    e.preventDefault();
+    const text = el('text').value;
+    if (text) {
+        el('text').value = '';
+        send({ action: 'type', text });
+    }
+};
+document.querySelectorAll('[data-key]').forEach(b => (b.onclick = () => send({ action: 'key', key: b.dataset.key })));
+document.querySelectorAll('[data-scroll]').forEach(b => (b.onclick = () => send({ action: 'scroll', delta: Number(b.dataset.scroll) })));
+el('screen').onclick = e => {
+    const rect = el('screen').getBoundingClientRect();
+    send({ action: 'click', x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height });
+};
+el('screen').onload = fit;
+window.addEventListener('resize', fit);
+socket.on('connect', () => send({ action: 'state' }));
+fit();
+</script>
+</body>
+</html>

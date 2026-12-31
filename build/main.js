@@ -79,6 +79,10 @@ class GoogleSharedlocations2 extends utils.Adapter {
     _failedLoginAttempts = 0;
     _emptyResponses = 0;
     _stopped = false;
+    /** The user started a login that is not finished yet */
+    _userLoginRunning = false;
+    /** Result of the last login the user started in the settings, empty if there was none or it still runs */
+    _userLoginResult = '';
     /** The cookies worked for the last request */
     _loggedIn = false;
     _users = {};
@@ -236,7 +240,42 @@ class GoogleSharedlocations2 extends utils.Adapter {
         const index = Math.min(Math.max(failedAttempts - 1, 0), LOGIN_RETRY_DELAYS.length - 1);
         return LOGIN_RETRY_DELAYS[index];
     }
+    /**
+     * Log in, because the user asked for it. The previous cookies are kept until there are new ones that work.
+     *
+     * @param interactive - the user is in the settings and can operate the login browser
+     */
+    async loginByUser(interactive) {
+        if (this._userLoginRunning || this.cookie.isBrowserRunning()) {
+            this.log.info('A login is already running.');
+            return;
+        }
+        this._userLoginRunning = true;
+        this._userLoginResult = '';
+        let success = false;
+        try {
+            this.cookie.allowPasswordLogin();
+            this._emptyResponses = 0;
+            this._lastLoginAttempt = Date.now();
+            success = await this.cookie.loginToGetNewCookies(true, interactive);
+            this._failedLoginAttempts = success ? 0 : 1;
+            if (success) {
+                await this.sendRequest();
+            }
+        }
+        catch (e) {
+            this.log.error(`Login failed: ${e.message}`);
+        }
+        finally {
+            this._userLoginRunning = false;
+            this._userLoginResult = success ? 'success' : 'failed';
+        }
+    }
     async tryToGetNewCookies() {
+        if (this._userLoginRunning) {
+            this.log.debug('The user is logging in, so there is no need for another login.');
+            return;
+        }
         const delay = this.loginRetryDelay(this._failedLoginAttempts);
         const sinceLastAttempt = Date.now() - this._lastLoginAttempt;
         if (this._lastLoginAttempt && sinceLastAttempt < delay) {
@@ -554,9 +593,7 @@ class GoogleSharedlocations2 extends utils.Adapter {
                 this._successFullPolls = 0;
                 this._emptyResponses = 0;
                 this.cookie.readCookieFromString(''); //clear old cookie
-                this.cookie.allowPasswordLogin(); //the user asked for it
-                this._lastLoginAttempt = Date.now();
-                this._failedLoginAttempts = (await this.cookie.loginToGetNewCookies(true)) ? 0 : 1;
+                await this.loginByUser(false);
             }
             else {
                 this.log.info('Current cookies state was changed from outside the adapter, updating internal cookie store.');
@@ -567,9 +604,9 @@ class GoogleSharedlocations2 extends utils.Adapter {
                 this._failedLoginAttempts = 0;
                 this._lastLoginAttempt = 0;
                 this.cookie.allowPasswordLogin();
-            }
-            if (this.cookie.isValid()) {
-                await this.sendRequest();
+                if (this.cookie.isValid()) {
+                    await this.sendRequest();
+                }
             }
         }
         else if (id.endsWith('info.forceRefreshWithBrowser') && state && !state.ack) {
@@ -587,7 +624,7 @@ class GoogleSharedlocations2 extends utils.Adapter {
      *
      * @param obj - message object
      */
-    onMessage(obj) {
+    async onMessage(obj) {
         if (typeof obj !== 'object' || !obj?.command) {
             return;
         }
@@ -615,6 +652,12 @@ class GoogleSharedlocations2 extends utils.Adapter {
                         failedLogins: this._failedLoginAttempts,
                     });
                     break;
+                case 'getRemoteLoginUrl':
+                    answer = await this.getRemoteLoginUrl();
+                    break;
+                case 'remoteLogin':
+                    answer = await this.remoteLogin(obj.message, obj.from);
+                    break;
                 case 'getUsers':
                     answer = Object.values(this._users).map(user => ({ value: user.id, label: user.name || user.id }));
                     break;
@@ -623,12 +666,80 @@ class GoogleSharedlocations2 extends utils.Adapter {
             }
         }
         catch (e) {
-            this.log.error(`Error processing ${obj.command} message: ${e.message}`);
+            this.log.warn(`Error processing ${obj.command} message: ${e.message}`);
             answer = { error: e.message };
         }
         if (obj.callback) {
             this.sendTo(obj.from, obj.command, answer, obj.callback);
         }
+    }
+    /**
+     * Address of the page for the login in the settings, relative to admin.
+     *
+     * @returns address with the instance and the language of the system
+     */
+    async getRemoteLoginUrl() {
+        const systemConfig = await this.getForeignObjectAsync('system.config');
+        const language = systemConfig?.common.language || 'en';
+        return `adapter/${this.name}/remote.html?instance=${this.instance}&lang=${language}`;
+    }
+    /**
+     * Operate the login browser from the settings. Everything goes through messages instead of states, because the
+     * typed text can be a password.
+     *
+     * @param message - action of the user. "start" begins a login, "cancel" ends it, "state" changes nothing.
+     * @param from - sender of the message
+     * @returns what the page in the settings has to show
+     */
+    async remoteLogin(message, from) {
+        if (!/^system\.adapter\.admin\.\d+$/.test(from)) {
+            return { error: 'The login can only be operated in the settings of the instance.', reason: 'NOT_ALLOWED' };
+        }
+        const remote = this.cookie.remote;
+        let error;
+        switch (message?.action) {
+            case undefined:
+            case 'state':
+                break;
+            case 'start':
+                //takes minutes, the page asks for the state meanwhile
+                void this.loginByUser(true);
+                break;
+            case 'cancel':
+                remote.cancel();
+                break;
+            default:
+                try {
+                    await remote.execute(message);
+                }
+                catch (e) {
+                    error = e.message;
+                    this.log.debug(`Could not operate the login browser: ${error}`);
+                }
+        }
+        let image;
+        try {
+            image = await remote.screenshot();
+        }
+        catch (e) {
+            //happens while a new page loads, the next one will work
+            this.log.debug(`No picture of the login browser: ${e.message}`);
+        }
+        let phase = 'idle';
+        if (remote.isActive()) {
+            phase = 'waiting';
+        }
+        else if (this._userLoginRunning || this.cookie.isBrowserRunning()) {
+            phase = 'running';
+        }
+        return {
+            phase,
+            image,
+            error,
+            result: this._userLoginResult,
+            loggedIn: this._loggedIn,
+            canLogin: this.cookie.canLogin(),
+        };
     }
     /**
      * Answer the command getPersons.
