@@ -35,6 +35,15 @@ The adapter downloads its own Chrome. If that one does not run on your system, e
 ### Failed logins
 To protect your account, the adapter stops entering the password after 4 failed logins in a row. It still tries to refresh the cookies in the browser, which needs no password. To start a new login set the state `google-sharedlocations2.0.info.currentCookies` to an empty string or restart the adapter.
 
+### Messages for scripts and AI agents
+The adapter answers messages, for example from scripts, the MCP server or the ioBroker assistant. `help` returns a description of all of them.
+
+```js
+sendTo('google-sharedlocations2.0', 'getLocation', { person: 'Anna' }, answer => log(JSON.stringify(answer)));
+```
+
+Please note: if you use an AI agent that works with a cloud service, the locations it asks for are sent to that service.
+
 
 This is not associated with Google in any way. Usage of this adapter might violate Google's Terms of Service. Use at your own risk.
 
@@ -47,6 +56,7 @@ Copyright and trademark of Google are property of Google.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Garfonso/Claude) added the messages "help", which describes the adapter for scripts and AI agents, and "getLocation", which answers where a person is. Unknown messages get an error as answer now instead of none.
 * (Garfonso/Claude) fixed: the login got stuck if Google asked for a passkey. The login browser now tells Google that it has no passkeys, and if Google still prefers another method the adapter chooses the password.
 
 ### 0.6.0 (2026-12-28)

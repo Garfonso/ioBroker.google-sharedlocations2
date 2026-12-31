@@ -148,6 +148,10 @@
     "connectionType": "cloud",
     "dataSource": "poll",
     "messagebox": true,
+    "supportedMessages": {
+      "custom": true,
+      "help": true
+    },
     "adminUI": {
       "config": "json"
     },

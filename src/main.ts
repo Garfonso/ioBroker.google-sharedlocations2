@@ -9,6 +9,8 @@ import * as utils from '@iobroker/adapter-core';
 import { User } from './lib/User';
 import { Fence } from './lib/Fence';
 import { Cookie } from './lib/Cookie';
+import { COMMANDS, HELP } from './lib/help';
+import { findPerson } from './lib/persons';
 
 //used to test timeout against
 const MAX_INT32 = 2 ** 31 - 1; // 2147483647 (hex 0x7FFFFFFF)
@@ -518,24 +520,59 @@ export class GoogleSharedlocations2 extends utils.Adapter {
      * @param obj - message object
      */
     private onMessage(obj: ioBroker.Message): void {
-        this.log.debug(`Received ${obj?.command} message`);
-        if (obj?.command === 'getUsers') {
-            this.log.debug('Received getUsers message');
-            // Send response in callback if required
-            if (obj.callback) {
-                try {
-                    const result = Object.values(this._users).map(user => ({
-                        value: user.id,
-                        label: user.name || user.id,
-                    }));
-                    this.log.debug(`Result: ${JSON.stringify(result)}`);
-                    this.sendTo(obj.from, obj.command, result, obj.callback);
-                } catch (e) {
-                    this.log.error(`Error processing getUsers message: ${(e as Error).message}`);
-                    this.sendTo(obj.from, obj.command, [], obj.callback);
-                }
-            }
+        if (typeof obj !== 'object' || !obj?.command) {
+            return;
         }
+        this.log.debug(`Received ${obj.command} message`);
+        let answer: object;
+        try {
+            switch (obj.command) {
+                case 'help':
+                    answer = { help: HELP, commands: COMMANDS };
+                    break;
+                case 'getLocation':
+                    answer = this.getLocation(obj.message?.person);
+                    break;
+                case 'getUsers':
+                    answer = Object.values(this._users).map(user => ({ value: user.id, label: user.name || user.id }));
+                    break;
+                default:
+                    answer = { error: `Unknown command: ${obj.command}`, reason: 'NOT_SUPPORTED' };
+            }
+        } catch (e) {
+            this.log.error(`Error processing ${obj.command} message: ${(e as Error).message}`);
+            answer = { error: (e as Error).message };
+        }
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, answer, obj.callback);
+        }
+    }
+
+    /**
+     * Answer the command getLocation.
+     *
+     * @param person - id or name of the person
+     * @returns last known location or an error
+     */
+    private getLocation(person: unknown): object {
+        const user = findPerson(Object.values(this._users), person);
+        if ('error' in user) {
+            return user;
+        }
+        if (!user.lat || !user.long) {
+            return { error: `The location of ${user.name || user.id} is not known.`, reason: 'NOT_FOUND' };
+        }
+        return {
+            id: user.id,
+            name: user.name || user.id,
+            lat: user.lat,
+            lon: user.long,
+            accuracy: user.accuracy,
+            ts: user.timestamp,
+            place: this.fences.find(fence => fence.user === user.id && fence.isInsideFence(user))?.name,
+            address: user.address,
+            battery: user.battery,
+        };
     }
 }
 //if (require.main !== module) {

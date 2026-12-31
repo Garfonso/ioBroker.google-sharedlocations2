@@ -43,6 +43,8 @@ const utils = __importStar(require("@iobroker/adapter-core"));
 const User_1 = require("./lib/User");
 const Fence_1 = require("./lib/Fence");
 const Cookie_1 = require("./lib/Cookie");
+const help_1 = require("./lib/help");
+const persons_1 = require("./lib/persons");
 //used to test timeout against
 const MAX_INT32 = 2 ** 31 - 1; // 2147483647 (hex 0x7FFFFFFF)
 /**
@@ -514,25 +516,59 @@ class GoogleSharedlocations2 extends utils.Adapter {
      * @param obj - message object
      */
     onMessage(obj) {
-        this.log.debug(`Received ${obj?.command} message`);
-        if (obj?.command === 'getUsers') {
-            this.log.debug('Received getUsers message');
-            // Send response in callback if required
-            if (obj.callback) {
-                try {
-                    const result = Object.values(this._users).map(user => ({
-                        value: user.id,
-                        label: user.name || user.id,
-                    }));
-                    this.log.debug(`Result: ${JSON.stringify(result)}`);
-                    this.sendTo(obj.from, obj.command, result, obj.callback);
-                }
-                catch (e) {
-                    this.log.error(`Error processing getUsers message: ${e.message}`);
-                    this.sendTo(obj.from, obj.command, [], obj.callback);
-                }
+        if (typeof obj !== 'object' || !obj?.command) {
+            return;
+        }
+        this.log.debug(`Received ${obj.command} message`);
+        let answer;
+        try {
+            switch (obj.command) {
+                case 'help':
+                    answer = { help: help_1.HELP, commands: help_1.COMMANDS };
+                    break;
+                case 'getLocation':
+                    answer = this.getLocation(obj.message?.person);
+                    break;
+                case 'getUsers':
+                    answer = Object.values(this._users).map(user => ({ value: user.id, label: user.name || user.id }));
+                    break;
+                default:
+                    answer = { error: `Unknown command: ${obj.command}`, reason: 'NOT_SUPPORTED' };
             }
         }
+        catch (e) {
+            this.log.error(`Error processing ${obj.command} message: ${e.message}`);
+            answer = { error: e.message };
+        }
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, answer, obj.callback);
+        }
+    }
+    /**
+     * Answer the command getLocation.
+     *
+     * @param person - id or name of the person
+     * @returns last known location or an error
+     */
+    getLocation(person) {
+        const user = (0, persons_1.findPerson)(Object.values(this._users), person);
+        if ('error' in user) {
+            return user;
+        }
+        if (!user.lat || !user.long) {
+            return { error: `The location of ${user.name || user.id} is not known.`, reason: 'NOT_FOUND' };
+        }
+        return {
+            id: user.id,
+            name: user.name || user.id,
+            lat: user.lat,
+            lon: user.long,
+            accuracy: user.accuracy,
+            ts: user.timestamp,
+            place: this.fences.find(fence => fence.user === user.id && fence.isInsideFence(user))?.name,
+            address: user.address,
+            battery: user.battery,
+        };
     }
 }
 exports.GoogleSharedlocations2 = GoogleSharedlocations2;
