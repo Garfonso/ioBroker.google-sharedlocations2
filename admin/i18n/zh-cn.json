@@ -3,6 +3,7 @@
     "Fences, will create boolean states for each fence to indicate if user is within the fence": "栅栏，将为每个栅栏创建布尔状态以指示用户是否在栅栏内",
     "Geofencing Settings": "地理围栏设置",
     "Google Settings": "谷歌设置",
+    "Home (geofence)": "家（地理围栏）",
     "ID of state": "州ID",
     "Instance of iobroker.places to use": "要使用的 iobroker.places 实例",
     "Latitude": "纬度",
@@ -19,6 +20,7 @@
     "Wait for confirmation (in seconds, 0 disables waiting)": "等待确认（秒，0 表示不等待）",
     "google-sharedlocations2 adapter settings": "google-sharedlocations2的适配器设置",
     "helpChromePath": "仅当适配器自带的 Chrome 无法在您的系统上运行时才需要，例如 32 位 ARM。",
+    "helpHomeFence": "该地理围栏的位置作为所有人的家。每个人都会获得显示其是否在家的状态。请先保存新的地理围栏，然后它们才会出现在这里。实例必须正在运行。",
     "labelAccountHint": "请提供您使用 Google 地图应用程序共享您的位置的 ioBroker Google 帐户的凭据。强烈建议为此目的创建一个专用的 Google 帐户。",
     "labelChallengeHint": "如果 Google 在登录时要求额外确认（两步验证、“是你吗？”、“选择显示的数字”），适配器会让不可见的浏览器保持打开这么长时间。需要在手机上选择的数字会发布到状态 info.loginPageText，浏览器截图发布到 info.loginScreenshot。",
     "labelRemoteDebuggingHint": "仅用于排查问题：为登录浏览器打开一个 Chrome DevTools 调试端口，以便观察和控制它。该端口仅绑定到 localhost — 请通过 SSH 隧道访问，例如 \"ssh -L 9222:localhost:9222 用户@iobroker主机\"，然后在 Chrome 中打开 http://localhost:9222。任何能访问该端口的人都可以控制浏览器并读取 Google 会话，因此正常运行时请保持关闭。"

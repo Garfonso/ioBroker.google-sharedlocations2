@@ -3,6 +3,7 @@
     "Fences, will create boolean states for each fence to indicate if user is within the fence": "Hekken, creëert booleaanse toestanden voor elk hek om aan te geven of de gebruiker zich binnen het hek bevindt",
     "Geofencing Settings": "Geofencing-instellingen",
     "Google Settings": "Google-instellingen",
+    "Home (geofence)": "Thuis (geofence)",
     "ID of state": "Identiteitskaart van de staat",
     "Instance of iobroker.places to use": "Instantie van iobroker.places om te gebruiken",
     "Latitude": "Breedte",
@@ -19,6 +20,7 @@
     "Wait for confirmation (in seconds, 0 disables waiting)": "Wachten op bevestiging (in seconden, 0 schakelt het wachten uit)",
     "google-sharedlocations2 adapter settings": "Adapterinstellingen voor google-sharedlocations2",
     "helpChromePath": "Alleen nodig als de meegeleverde Chrome niet werkt op uw systeem, bijvoorbeeld op 32-bits ARM.",
+    "helpHomeFence": "De plaats van deze geofence is thuis voor alle personen. Elke persoon krijgt states die tonen of die thuis is. Sla nieuwe geofences eerst op, dan verschijnen ze hier. De instantie moet draaien.",
     "labelAccountHint": "Geef de inloggegevens op van een ioBroker Google-account waarmee u uw locatie deelt via de Google Maps-app. Het wordt sterk aanbevolen om hiervoor een speciaal Google-account aan te maken.",
     "labelChallengeHint": "Als Google tijdens het inloggen een extra bevestiging vraagt (2FA, \"Ben jij dit?\", \"Kies het weergegeven nummer\"), houdt de adapter de onzichtbare browser zo lang open. Het nummer dat op de telefoon gekozen moet worden staat in de state info.loginPageText, een screenshot van de browser in info.loginScreenshot.",
     "labelRemoteDebuggingHint": "Alleen voor probleemoplossing: opent een Chrome DevTools debug-poort voor de login-browser, zodat je die kunt bekijken en besturen. De poort is alleen aan localhost gebonden - bereik hem via een SSH-tunnel, bijvoorbeeld \"ssh -L 9222:localhost:9222 gebruiker@iobroker-host\", en open daarna http://localhost:9222 in Chrome. Wie deze poort kan bereiken, kan de browser besturen en de Google-sessie uitlezen. Laat hem dus uitgeschakeld tijdens normaal gebruik."

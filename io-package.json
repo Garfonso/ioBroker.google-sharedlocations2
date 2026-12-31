@@ -216,6 +216,7 @@
     "remoteDebugging": false,
     "remoteDebuggingPort": 9222,
     "placesInstance": "",
+    "homeFence": "",
     "fences": []
   },
   "protectedNative": [

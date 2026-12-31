@@ -35,11 +35,15 @@ The adapter downloads its own Chrome. If that one does not run on your system, e
 ### Failed logins
 To protect your account, the adapter stops entering the password after 4 failed logins in a row. It still tries to refresh the cookies in the browser, which needs no password. To start a new login set the state `google-sharedlocations2.0.info.currentCookies` to an empty string or restart the adapter.
 
+### Who is at home
+Select one of your geofences as home in the geofencing settings. Only its place counts, so one geofence is enough for all persons. Each person then gets the states `atHome`, `lastArrival` and `lastDeparture`. If you remove the setting, these states are deleted.
+
 ### Messages for scripts and AI agents
 The adapter answers messages, for example from scripts, the MCP server or the ioBroker assistant. `help` returns a description of all of them.
 
 ```js
 sendTo('google-sharedlocations2.0', 'getLocation', { person: 'Anna' }, answer => log(JSON.stringify(answer)));
+sendTo('google-sharedlocations2.0', 'getPersons', {}, answer => log(JSON.stringify(answer))); // who is at home
 ```
 
 Please note: if you use an AI agent that works with a cloud service, the locations it asks for are sent to that service.
@@ -56,6 +60,7 @@ Copyright and trademark of Google are property of Google.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Garfonso/Claude) added a setting for which geofence is home. It creates states for each person that show whether they are at home and when they came and left, and the message "getPersons" answers who is at home.
 * (Garfonso/Claude) added the messages "help", which describes the adapter for scripts and AI agents, and "getLocation", which answers where a person is. Unknown messages get an error as answer now instead of none.
 * (Garfonso/Claude) fixed: the login got stuck if Google asked for a passkey. The login browser now tells Google that it has no passkeys, and if Google still prefers another method the adapter chooses the password.
 

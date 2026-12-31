@@ -12,6 +12,7 @@ declare global {
             remoteDebugging: boolean;
             remoteDebuggingPort: number;
             placesInstance: string;
+            homeFence: string;
             fences: Array<{
                 name: string;
                 latitude: number;

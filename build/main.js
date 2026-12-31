@@ -45,6 +45,7 @@ const Fence_1 = require("./lib/Fence");
 const Cookie_1 = require("./lib/Cookie");
 const help_1 = require("./lib/help");
 const persons_1 = require("./lib/persons");
+const presence_1 = require("./lib/presence");
 //used to test timeout against
 const MAX_INT32 = 2 ** 31 - 1; // 2147483647 (hex 0x7FFFFFFF)
 /**
@@ -61,6 +62,8 @@ const LOGIN_RETRY_DELAYS = [5 * 60 * 1000, 15 * 60 * 1000, 60 * 60 * 1000, 6 * 6
  * nothing but remove the false alarms.
  */
 const EMPTY_RESPONSES_BEFORE_LOGIN = 3;
+/** States below a user that only exist if a geofence is configured as home. */
+const PRESENCE_STATES = ['atHome', 'lastArrival', 'lastDeparture'];
 // Load your modules here, e.g.:
 // import * as fs from 'node:fs';
 /**
@@ -77,6 +80,9 @@ class GoogleSharedlocations2 extends utils.Adapter {
     _stopped = false;
     _users = {};
     fences = [];
+    /** The geofence that is home. Only its place counts, it is used for all persons. */
+    _home;
+    _presence = {};
     cookie;
     /**
      * Creates an instance of the adapter.
@@ -153,6 +159,12 @@ class GoogleSharedlocations2 extends utils.Adapter {
                 this.log.warn(`Fence ${fenceConfig.name} is not valid and will be ignored.`);
             }
         }
+        if (this.config.homeFence) {
+            this._home = this.fences.find(fence => fence.fenceId === this.config.homeFence);
+            if (!this._home) {
+                this.log.warn(`The geofence "${this.config.homeFence}" configured as home does not exist, so it is unknown who is at home.`);
+            }
+        }
         //clear old fences:
         const adapterObjects = await this.getAdapterObjectsAsync();
         for (const objId of Object.keys(adapterObjects)) {
@@ -163,6 +175,13 @@ class GoogleSharedlocations2 extends utils.Adapter {
                     this.log.info(`Deleting old fence state ${objId} as it is not in configuration anymore.`);
                     await this.delObjectAsync(objId);
                 }
+            }
+            else if (!this.config.homeFence &&
+                objId.startsWith(`${this.namespace}.users.`) &&
+                PRESENCE_STATES.includes(objId.split('.').pop() || '')) {
+                //without a home nobody updates them anymore, so they would show an old presence forever
+                this.log.debug(`Deleting ${objId}, because no home is configured anymore.`);
+                await this.delObjectAsync(objId);
             }
         }
         //start polling positions
@@ -285,6 +304,7 @@ class GoogleSharedlocations2 extends utils.Adapter {
                     await this.fillIntoObjects(user);
                     await this.notifyPlaces(user);
                     await this.checkFences(user);
+                    await this.checkHome(user);
                 }
             }
         }
@@ -432,6 +452,51 @@ class GoogleSharedlocations2 extends utils.Adapter {
         }
     }
     /**
+     * Update whether a person is at home.
+     *
+     * @param user - person with a new location
+     */
+    async checkHome(user) {
+        if (!this._home || !user.id || !user.lat || !user.long) {
+            return;
+        }
+        const basepath = `users.${user.id}`;
+        let previous = this._presence[user.id];
+        if (!previous) {
+            //first location since the start, continue with what was known before
+            const [atHome, lastArrival, lastDeparture] = await Promise.all(PRESENCE_STATES.map(async (id) => (await this.getStateAsync(`${basepath}.${id}`))?.val ?? null));
+            previous = {
+                present: typeof atHome === 'boolean' ? atHome : null,
+                lastArrival: Number(lastArrival) || null,
+                lastDeparture: Number(lastDeparture) || null,
+            };
+            await this.createPresenceStates(basepath);
+        }
+        const ts = user.timestamp || Date.now();
+        const presence = (0, presence_1.updatePresence)(previous, this._home.isInsideFence(user), ts);
+        this._presence[user.id] = presence;
+        await this.setStateChangedAsync(`${basepath}.atHome`, { val: presence.present, ts, ack: true });
+        await this.setStateChangedAsync(`${basepath}.lastArrival`, { val: presence.lastArrival, ts, ack: true });
+        await this.setStateChangedAsync(`${basepath}.lastDeparture`, { val: presence.lastDeparture, ts, ack: true });
+    }
+    async createPresenceStates(basepath) {
+        await this.setObjectNotExistsAsync(`${basepath}.atHome`, {
+            type: 'state',
+            common: { name: 'At home', type: 'boolean', read: true, write: false, role: 'sensor.presence' },
+            native: {},
+        });
+        await this.setObjectNotExistsAsync(`${basepath}.lastArrival`, {
+            type: 'state',
+            common: { name: 'Last arrival at home', type: 'number', read: true, write: false, role: 'date' },
+            native: {},
+        });
+        await this.setObjectNotExistsAsync(`${basepath}.lastDeparture`, {
+            type: 'state',
+            common: { name: 'Last departure from home', type: 'number', read: true, write: false, role: 'date' },
+            native: {},
+        });
+    }
+    /**
      * Is called when adapter shuts down - callback has to be called under any circumstances!
      *
      * @param callback - Callback function
@@ -529,6 +594,12 @@ class GoogleSharedlocations2 extends utils.Adapter {
                 case 'getLocation':
                     answer = this.getLocation(obj.message?.person);
                     break;
+                case 'getPersons':
+                    answer = this.getPersons();
+                    break;
+                case 'getFences':
+                    answer = this.fences.map(fence => ({ value: fence.fenceId, label: fence.name || fence.fenceId }));
+                    break;
                 case 'getUsers':
                     answer = Object.values(this._users).map(user => ({ value: user.id, label: user.name || user.id }));
                     break;
@@ -543,6 +614,28 @@ class GoogleSharedlocations2 extends utils.Adapter {
         if (obj.callback) {
             this.sendTo(obj.from, obj.command, answer, obj.callback);
         }
+    }
+    /**
+     * Answer the command getPersons.
+     *
+     * @returns all persons and whether they are at home or an error
+     */
+    getPersons() {
+        const users = Object.values(this._users);
+        if (!users.length) {
+            return { error: 'No locations received from Google yet.', reason: 'NOT_CONNECTED' };
+        }
+        const unknown = { present: null, lastArrival: null, lastDeparture: null };
+        return {
+            persons: users.map(user => ({
+                id: user.id,
+                name: user.name || user.id,
+                kind: 'person',
+                ...(this._presence[user.id] || unknown),
+                ts: user.timestamp,
+            })),
+            ...(this._home ? {} : { hint: 'No geofence is configured as home, so it is unknown who is at home.' }),
+        };
     }
     /**
      * Answer the command getLocation.

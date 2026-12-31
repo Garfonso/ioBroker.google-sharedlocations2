@@ -3,6 +3,7 @@
     "Fences, will create boolean states for each fence to indicate if user is within the fence": "Ogrodzenia utworzy stany logiczne dla każdego ogrodzenia, aby wskazać, czy użytkownik znajduje się w obrębie ogrodzenia",
     "Geofencing Settings": "Ustawienia geofencingu",
     "Google Settings": "Ustawienia Google",
+    "Home (geofence)": "Dom (geostrefa)",
     "ID of state": "Identyfikator stanu",
     "Instance of iobroker.places to use": "Instancja iobroker.places do użycia",
     "Latitude": "Szerokość",
@@ -19,6 +20,7 @@
     "Wait for confirmation (in seconds, 0 disables waiting)": "Czekaj na potwierdzenie (w sekundach, 0 wyłącza oczekiwanie)",
     "google-sharedlocations2 adapter settings": "Ustawienia adaptera dla google-sharedlocations2",
     "helpChromePath": "Potrzebne tylko wtedy, gdy Chrome dostarczony z adapterem nie działa w systemie, na przykład na 32-bitowym ARM.",
+    "helpHomeFence": "Miejsce tej geostrefy jest domem dla wszystkich osób. Każda osoba otrzymuje stany pokazujące, czy jest w domu. Najpierw zapisz nowe geostrefy, wtedy pojawią się tutaj. Instancja musi działać.",
     "labelAccountHint": "Podaj dane uwierzytelniające konta Google ioBroker, któremu udostępniasz swoją lokalizację za pomocą aplikacji Google Maps. Zdecydowanie zaleca się utworzenie w tym celu dedykowanego konta Google.",
     "labelChallengeHint": "Jeśli Google poprosi o dodatkowe potwierdzenie podczas logowania (2FA, \"Czy to Ty?\", \"Wybierz wyświetlony numer\"), adapter utrzymuje niewidoczną przeglądarkę otwartą przez ten czas. Numer, który należy wybrać w telefonie, jest publikowany w stanie info.loginPageText, a zrzut ekranu przeglądarki w info.loginScreenshot.",
     "labelRemoteDebuggingHint": "Tylko do diagnostyki: otwiera port debugowania Chrome DevTools dla przeglądarki logowania, aby móc ją obserwować i sterować nią. Port jest powiązany tylko z localhost - połącz się przez tunel SSH, na przykład \"ssh -L 9222:localhost:9222 uzytkownik@host-iobroker\", a potem otwórz http://localhost:9222 w Chrome. Każdy, kto ma dostęp do tego portu, może sterować przeglądarką i odczytać sesję Google, więc w normalnej pracy pozostaw go wyłączony."

@@ -200,6 +200,19 @@
                             "attr": "fenceId"
                         }
                     ]
+                },
+                "homeFence": {
+                    "type": "selectSendTo",
+                    "command": "getFences",
+                    "label": "Home (geofence)",
+                    "help": "helpHomeFence",
+                    "default": "",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
                 }
             }
         }

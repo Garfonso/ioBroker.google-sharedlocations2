@@ -21,5 +21,7 @@
     "Enable remote debugging of the login browser": "Enable remote debugging of the login browser",
     "Remote debugging port (localhost only)": "Remote debugging port (localhost only)",
     "Path to Chrome or Chromium (leave empty for automatic)": "Path to Chrome or Chromium (leave empty for automatic)",
-    "helpChromePath": "Only needed if the Chrome that comes with the adapter does not work on your system, for example on 32-bit ARM."
+    "helpChromePath": "Only needed if the Chrome that comes with the adapter does not work on your system, for example on 32-bit ARM.",
+    "Home (geofence)": "Home (geofence)",
+    "helpHomeFence": "The place of this geofence is home for all persons. Every person gets states that show whether they are at home. Save new geofences first, then they appear here. The instance has to be running."
 }
