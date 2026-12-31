@@ -150,7 +150,8 @@
     "messagebox": true,
     "supportedMessages": {
       "custom": true,
-      "help": true
+      "help": true,
+      "health": true
     },
     "adminUI": {
       "config": "json"

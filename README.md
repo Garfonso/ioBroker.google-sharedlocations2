@@ -38,6 +38,12 @@ To protect your account, the adapter stops entering the password after 4 failed 
 ### Who is at home
 Select one of your geofences as home in the geofencing settings. Only its place counts, so one geofence is enough for all persons. Each person then gets the states `atHome`, `lastArrival` and `lastDeparture`. If you remove the setting, these states are deleted.
 
+### System health
+The page "System health" of admin shows if you have to repair something (needs admin newer than 8.3.30):
+
+- `loginStopped`: the login failed too often, see [Failed logins](#failed-logins).
+- `cookieExpired`: the cookie does not work and there are no credentials for a login, see [Use a cookie](#use-a-cookie).
+
 ### Messages for scripts and AI agents
 The adapter answers messages, for example from scripts, the MCP server or the ioBroker assistant. `help` returns a description of all of them.
 
@@ -60,6 +66,7 @@ Copyright and trademark of Google are property of Google.
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Garfonso/Claude) added the message "getHealth": the system health of admin shows if the login was stopped or the cookie does not work anymore.
 * (Garfonso/Claude) added a setting for which geofence is home. It creates states for each person that show whether they are at home and when they came and left, and the message "getPersons" answers who is at home.
 * (Garfonso/Claude) added the messages "help", which describes the adapter for scripts and AI agents, and "getLocation", which answers where a person is. Unknown messages get an error as answer now instead of none.
 * (Garfonso/Claude) fixed: the login got stuck if Google asked for a passkey. The login browser now tells Google that it has no passkeys, and if Google still prefers another method the adapter chooses the password.

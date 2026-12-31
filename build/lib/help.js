@@ -6,6 +6,7 @@ exports.COMMANDS = [
     { command: 'help', write: false },
     { command: 'getLocation', write: false, standard: 'presence.getLocation' },
     { command: 'getPersons', write: false, standard: 'presence.getPersons' },
+    { command: 'getHealth', write: false },
     { command: 'getFences', write: false },
     { command: 'getUsers', write: false },
 ];
@@ -22,6 +23,8 @@ Commands (sendTo google-sharedlocations2.0):
   hint?}: present = true at home, false away, null not known; times in ms since 1970, null if not known;
   ts = time of the location this is based on; hint if no home is configured, then present is always null;
   or {error, reason: 'NOT_CONNECTED'} before the first locations arrived
+- getHealth {}: problems with the Google login that the user has to repair; answer
+  [{check, severity, lens, title, message}] with title and message as {en, de, ...}, an empty list if all is fine
 - help {}: this text; answer {help, commands}
 - getUsers, getFences: for the settings, not for agents
 

@@ -9,6 +9,7 @@ import * as utils from '@iobroker/adapter-core';
 import { User } from './lib/User';
 import { Fence } from './lib/Fence';
 import { Cookie } from './lib/Cookie';
+import { getHealthFindings } from './lib/health';
 import { COMMANDS, HELP } from './lib/help';
 import { findPerson } from './lib/persons';
 import { updatePresence, type Presence } from './lib/presence';
@@ -50,6 +51,8 @@ export class GoogleSharedlocations2 extends utils.Adapter {
     _failedLoginAttempts = 0;
     _emptyResponses = 0;
     _stopped = false;
+    /** The cookies worked for the last request */
+    _loggedIn = false;
     _users: Record<string, User> = {};
     fences: Fence[] = [];
     /** The geofence that is home. Only its place counts, it is used for all persons. */
@@ -261,6 +264,10 @@ export class GoogleSharedlocations2 extends utils.Adapter {
 
     private async sendRequest(): Promise<void> {
         const results = await this.cookie.sendRequest();
+        if (results || !this.cookie.lastRequestFailedDueToNetwork) {
+            //without network we do not learn anything about the login
+            this._loggedIn = !!results;
+        }
         if (!results) {
             await this.setState('info.connection', false, true);
             if (this.cookie.lastRequestFailedDueToNetwork) {
@@ -612,6 +619,14 @@ export class GoogleSharedlocations2 extends utils.Adapter {
                 case 'getFences':
                     answer = this.fences.map(fence => ({ value: fence.fenceId, label: fence.name || fence.fenceId }));
                     break;
+                case 'getHealth':
+                    answer = getHealthFindings({
+                        loggedIn: this._loggedIn,
+                        canLogin: this.cookie.canLogin(),
+                        passwordLoginStopped: this.cookie.isPasswordLoginStopped(),
+                        failedLogins: this._failedLoginAttempts,
+                    });
+                    break;
                 case 'getUsers':
                     answer = Object.values(this._users).map(user => ({ value: user.id, label: user.name || user.id }));
                     break;
@@ -671,7 +686,10 @@ export class GoogleSharedlocations2 extends utils.Adapter {
             lon: user.long,
             accuracy: user.accuracy,
             ts: user.timestamp,
-            place: this.fences.find(fence => fence.user === user.id && fence.isInsideFence(user))?.name,
+            //home applies to everybody, the other geofences only to their own person
+            place: this.fences.find(
+                fence => (fence.user === user.id || fence === this._home) && fence.isInsideFence(user),
+            )?.name,
             address: user.address,
             battery: user.battery,
         };
