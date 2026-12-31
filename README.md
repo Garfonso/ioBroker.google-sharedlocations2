@@ -41,7 +41,7 @@ The adapter downloads its own Chrome. If that one does not run on your system, e
 To protect your account, the adapter stops entering the password after 4 failed logins in a row. It still tries to refresh the cookies in the browser, which needs no password. To start a new login set the state `google-sharedlocations2.0.info.currentCookies` to an empty string or restart the adapter.
 
 ### Who is at home
-Select one of your geofences as home in the geofencing settings. Only its place counts, so one geofence is enough for all persons. Each person then gets the states `atHome`, `lastArrival` and `lastDeparture`. If you remove the setting, these states are deleted.
+Select your home in the geofencing settings: the location from the system settings of ioBroker with a radius, or one of your geofences. It applies to all persons, so several of them can be at home at the same time. Of a geofence only the place counts, not its user. Restart the instance if you change the location in the system settings. Each person then gets the states `atHome`, `lastArrival` and `lastDeparture`. If you remove the setting, these states are deleted.
 
 ### System health
 The page "System health" of admin shows if you have to repair something (needs admin newer than 8.3.30):
@@ -73,7 +73,7 @@ Copyright and trademark of Google are property of Google.
 ### **WORK IN PROGRESS**
 * (Garfonso/Claude) added the login to the settings of the instance: a button starts it, and if Google asks for something the login browser can be operated there with mouse and keyboard. Also works without username and password in the settings.
 * (Garfonso/Claude) added the message "getHealth": the system health of admin shows if the login was stopped or the cookie does not work anymore.
-* (Garfonso/Claude) added a setting for which geofence is home. It creates states for each person that show whether they are at home and when they came and left, and the message "getPersons" answers who is at home.
+* (Garfonso/Claude) added a setting for the home, either the location from the system settings of ioBroker or a geofence. It creates states for each person that show whether they are at home and when they came and left, and the message "getPersons" answers who is at home.
 * (Garfonso/Claude) added the messages "help", which describes the adapter for scripts and AI agents, and "getLocation", which answers where a person is. Unknown messages get an error as answer now instead of none.
 * (Garfonso/Claude) fixed: the login got stuck if Google asked for a passkey. The login browser now tells Google that it has no passkeys, and if Google still prefers another method the adapter chooses the password.
 

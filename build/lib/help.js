@@ -19,7 +19,7 @@ Google Maps. An agent can ask where a person is and who is at home. It cannot ch
 Commands (sendTo google-sharedlocations2.0):
 - getLocation {person}: last known location of a person; person = id or name (string, a part of the name is enough);
   answer {id, name, lat, lon, accuracy?, ts, place?, address?, battery?}: accuracy in meters, ts = time of the location
-  in ms since 1970, place = name of the geofence the person is in, battery of the phone in percent;
+  in ms since 1970, place = name of the geofence the person is in or home, battery of the phone in percent;
   or {error, reason, candidates?} with reason BAD_REQUEST, NOT_CONNECTED, NOT_FOUND or AMBIGUOUS
 - getPersons {}: who is at home; answer {persons: [{id, name, kind: 'person', present, lastArrival, lastDeparture, ts}],
   hint?}: present = true at home, false away, null not known; times in ms since 1970, null if not known;

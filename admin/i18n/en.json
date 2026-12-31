@@ -22,7 +22,7 @@
     "Remote debugging port (localhost only)": "Remote debugging port (localhost only)",
     "Path to Chrome or Chromium (leave empty for automatic)": "Path to Chrome or Chromium (leave empty for automatic)",
     "helpChromePath": "Only needed if the Chrome that comes with the adapter does not work on your system, for example on 32-bit ARM.",
-    "Home (geofence)": "Home (geofence)",
-    "helpHomeFence": "The place of this geofence is home for all persons. Every person gets states that show whether they are at home. Save new geofences first, then they appear here. The instance has to be running.",
+    "Home": "Home",
+    "helpHomeFence": "Applies to all persons, so several of them can be at home at the same time. Every person gets states that show whether they are at home. If you choose a geofence, only its place counts, not its user. Save new geofences first, then they appear here. The instance has to be running.",
     "labelRemoteLoginHint": "Log in to Google here. If Google asks for something, the invisible browser appears below and you can click and type in it, for example to enter a code. This also works without username and password in the settings: then log in by hand. The instance has to be running, save changed settings first."
 }

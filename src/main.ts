@@ -8,6 +8,7 @@ import * as utils from '@iobroker/adapter-core';
 
 import { User } from './lib/User';
 import { Fence } from './lib/Fence';
+import { createSystemHome, getHomeOptions, SYSTEM_HOME } from './lib/home';
 import { Cookie } from './lib/Cookie';
 import { getHealthFindings } from './lib/health';
 import { COMMANDS, HELP } from './lib/help';
@@ -34,7 +35,7 @@ const LOGIN_RETRY_DELAYS = [5 * 60 * 1000, 15 * 60 * 1000, 60 * 60 * 1000, 6 * 6
  */
 const EMPTY_RESPONSES_BEFORE_LOGIN = 3;
 
-/** States below a user that only exist if a geofence is configured as home. */
+/** States below a user that only exist if a home is configured. */
 const PRESENCE_STATES = ['atHome', 'lastArrival', 'lastDeparture'];
 
 // Load your modules here, e.g.:
@@ -60,7 +61,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
     _loggedIn = false;
     _users: Record<string, User> = {};
     fences: Fence[] = [];
-    /** The geofence that is home. Only its place counts, it is used for all persons. */
+    /** The location of the system or a geofence. Only its place counts, it is used for all persons. */
     _home: Fence | undefined;
     _presence: Record<string, Presence> = {};
     cookie: Cookie;
@@ -152,7 +153,15 @@ export class GoogleSharedlocations2 extends utils.Adapter {
                 this.log.warn(`Fence ${fenceConfig.name} is not valid and will be ignored.`);
             }
         }
-        if (this.config.homeFence) {
+        if (this.config.homeFence === SYSTEM_HOME) {
+            const systemConfig = await this.getForeignObjectAsync('system.config');
+            this._home = createSystemHome(systemConfig?.common, this.config.homeRadius);
+            if (!this._home) {
+                this.log.warn(
+                    'No location is set in the system settings of ioBroker, so it is unknown who is at home.',
+                );
+            }
+        } else if (this.config.homeFence) {
             this._home = this.fences.find(fence => fence.fenceId === this.config.homeFence);
             if (!this._home) {
                 this.log.warn(
@@ -660,7 +669,10 @@ export class GoogleSharedlocations2 extends utils.Adapter {
                     answer = this.getPersons();
                     break;
                 case 'getFences':
-                    answer = this.fences.map(fence => ({ value: fence.fenceId, label: fence.name || fence.fenceId }));
+                    answer = getHomeOptions(
+                        this.fences,
+                        (await this.getForeignObjectAsync('system.config'))?.common.language,
+                    );
                     break;
                 case 'getHealth':
                     answer = getHealthFindings({
@@ -778,7 +790,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
                 ...(this._presence[user.id!] || unknown),
                 ts: user.timestamp,
             })),
-            ...(this._home ? {} : { hint: 'No geofence is configured as home, so it is unknown who is at home.' }),
+            ...(this._home ? {} : { hint: 'No home is configured, so it is unknown who is at home.' }),
         };
     }
 
@@ -804,7 +816,7 @@ export class GoogleSharedlocations2 extends utils.Adapter {
             accuracy: user.accuracy,
             ts: user.timestamp,
             //home applies to everybody, the other geofences only to their own person
-            place: this.fences.find(
+            place: [...this.fences, ...(this._home ? [this._home] : [])].find(
                 fence => (fence.user === user.id || fence === this._home) && fence.isInsideFence(user),
             )?.name,
             address: user.address,

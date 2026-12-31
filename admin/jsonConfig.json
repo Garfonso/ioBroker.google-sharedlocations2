@@ -227,10 +227,22 @@
                 "homeFence": {
                     "type": "selectSendTo",
                     "command": "getFences",
-                    "label": "Home (geofence)",
+                    "label": "Home",
                     "help": "helpHomeFence",
                     "default": "",
                     "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "homeRadius": {
+                    "type": "number",
+                    "label": "Radius (m)",
+                    "hidden": "data.homeFence !== '@system'",
+                    "default": 100,
+                    "min": 1,
                     "xs": 12,
                     "sm": 12,
                     "md": 6,
