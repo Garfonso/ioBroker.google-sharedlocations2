@@ -3,6 +3,19 @@
     "name": "google-sharedlocations2",
     "version": "0.6.0",
     "news": {
+      "0.7.0": {
+        "en": "new: select a geofence as home and see who is at home and since when.\nthe login no longer gets stuck if Google asks for a passkey.\nAI assistants and scripts can ask where somebody is, and login problems appear in the system health of admin.",
+        "de": "neu: einen Geofence als Zuhause auswählen und sehen, wer seit wann zu Hause ist.\nder Login bleibt nicht mehr hängen, wenn Google nach einem Passkey fragt.\nKI-Assistenten und Skripte können fragen, wo jemand ist, und Login-Probleme erscheinen in der Systemgesundheit des Admin.",
+        "ru": "новое: выберите геозону как дом и смотрите, кто и с какого времени дома.\nвход больше не зависает, если Google запрашивает ключ доступа.\nИИ-ассистенты и скрипты могут спросить, где находится человек, а проблемы со входом видны в состоянии системы в admin.",
+        "pt": "novo: selecione uma geofence como casa e veja quem está em casa e desde quando.\no login já não fica bloqueado quando o Google pede uma chave de acesso.\nassistentes de IA e scripts podem perguntar onde alguém está, e os problemas de login aparecem na saúde do sistema do admin.",
+        "nl": "nieuw: kies een geofence als thuis en zie wie sinds wanneer thuis is.\nhet inloggen blijft niet meer hangen als Google om een passkey vraagt.\nAI-assistenten en scripts kunnen vragen waar iemand is, en inlogproblemen verschijnen in de systeemstatus van admin.",
+        "fr": "nouveau : choisissez un géorepérage comme domicile et voyez qui est à la maison et depuis quand.\nla connexion ne se bloque plus si Google demande une clé d'accès.\nles assistants IA et les scripts peuvent demander où se trouve une personne, et les problèmes de connexion apparaissent dans la santé du système d'admin.",
+        "it": "novità: selezionare un geofence come casa e vedere chi è a casa e da quando.\nil login non si blocca più se Google chiede una passkey.\nassistenti IA e script possono chiedere dove si trova una persona, e i problemi di login appaiono nello stato del sistema di admin.",
+        "es": "nuevo: seleccione una geovalla como casa y vea quién está en casa y desde cuándo.\nel inicio de sesión ya no se bloquea si Google pide una clave de acceso.\nlos asistentes de IA y los scripts pueden preguntar dónde está alguien, y los problemas de inicio de sesión aparecen en el estado del sistema de admin.",
+        "pl": "nowość: wybierz geostrefę jako dom i zobacz, kto i od kiedy jest w domu.\nlogowanie nie zawiesza się już, gdy Google prosi o klucz dostępu.\nasystenci AI i skrypty mogą zapytać, gdzie ktoś jest, a problemy z logowaniem są widoczne w kondycji systemu w adminie.",
+        "uk": "нове: виберіть геозону як дім і дивіться, хто й відколи вдома.\nвхід більше не зависає, якщо Google запитує ключ доступу.\nШІ-асистенти та скрипти можуть запитати, де перебуває людина, а проблеми зі входом видно у стані системи в admin.",
+        "zh-cn": "新增：选择一个地理围栏作为家，查看谁在家以及从何时开始。\n当 Google 要求通行密钥时，登录不再卡住。\nAI 助手和脚本可以查询某人的位置，登录问题会显示在 admin 的系统健康页面中。"
+      },
       "0.6.0": {
         "en": "login is more reliable and better protects your Google account.\ngeofences are now recognized as presence sensors.\nnew setting for the path to Chrome or Chromium.",
         "de": "Login ist zuverlässiger und schützt das Google-Konto besser.\nGeofences werden jetzt als Anwesenheitssensoren erkannt.\nneue Einstellung für den Pfad zu Chrome oder Chromium.",
