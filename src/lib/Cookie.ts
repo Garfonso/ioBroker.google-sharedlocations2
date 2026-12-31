@@ -622,39 +622,51 @@ export class Cookie {
      * @param timeoutSeconds - how long to wait for the user to confirm
      * @returns true if the browser left accounts.google.com, i.e. the challenge was answered
      */
-    private async waitForLoginChallenge(page: Page, timeoutSeconds: number): Promise<boolean> {
+    private async waitForLoginChallenge(page: Page, timeoutSeconds: number, byHand: boolean): Promise<boolean> {
         this.remote.begin(page, timeoutSeconds);
         try {
-            return await this.waitForUser(page, timeoutSeconds);
+            return await this.waitForUser(page, timeoutSeconds, byHand);
         } finally {
             this.remote.end();
         }
     }
 
-    private async waitForUser(page: Page, timeoutSeconds: number): Promise<boolean> {
-        this.log.warn(
-            `Google wants an additional confirmation. The number to choose on your phone is in state ` +
-                `info.loginPageText, a screenshot of the browser in /files/${this.adapter.namespace}/${LOGIN_SCREENSHOT_FILE}. ` +
-                `You can also operate the browser in the login settings of the instance. ` +
-                `Waiting up to ${timeoutSeconds}s for the confirmation.`,
-        );
+    private async waitForUser(page: Page, timeoutSeconds: number, byHand: boolean): Promise<boolean> {
+        if (byHand) {
+            this.log.info(
+                `Waiting for the user to log in by hand in the login settings of the instance. ` +
+                    `The login ends after ${timeoutSeconds}s without any input.`,
+            );
+        } else {
+            this.log.warn(
+                `Google wants an additional confirmation. The number to choose on your phone is in state ` +
+                    `info.loginPageText, a screenshot of the browser in /files/${this.adapter.namespace}/${LOGIN_SCREENSHOT_FILE}. ` +
+                    `You can also operate the browser in the login settings of the instance. ` +
+                    `Waiting up to ${timeoutSeconds}s for the confirmation.`,
+            );
+        }
         let nextCapture = 0;
         while (!this.remote.isExpired() && !this.stopped) {
             if (!isLoginPage(page.url())) {
-                this.log.info('Confirmation accepted, continuing login.');
+                this.log.info(`${byHand ? 'The user logged in' : 'Confirmation accepted'}, continuing login.`);
                 return true;
             }
             //refresh screenshot and text every 15s, the shown challenge can change while we wait
             if (Date.now() >= nextCapture) {
                 nextCapture = Date.now() + 15000;
-                await this.captureBrowserState(page, 'Google wants an additional confirmation');
+                await this.captureBrowserState(
+                    page,
+                    byHand ? 'Waiting for the user to log in' : 'Google wants an additional confirmation',
+                );
             }
             await new Promise(resolve => this.adapter.setTimeout(() => resolve(undefined), 1000));
         }
         if (this.stopped) {
             return false;
         }
-        this.log.warn('Google confirmation was not answered in time, giving up this login attempt.');
+        this.log.warn(
+            `${byHand ? 'The user did not log in' : 'Google confirmation was not answered'} in time, giving up this login attempt.`,
+        );
         return !isLoginPage(page.url());
     }
 
@@ -1007,6 +1019,7 @@ export class Cookie {
                     return true;
                 }
             } else {
+                const byHand = !username || !password;
                 if (username && password) {
                     try {
                         await this.enterCredentials(page, username, password, logDebug);
@@ -1023,14 +1036,16 @@ export class Cookie {
 
                 //still on the login page -> Google asks for something else, most likely a 2FA confirmation.
                 if (isLoginPage(page.url())) {
-                    logDebug('Still on login page, Google seems to want a confirmation.');
+                    if (!byHand) {
+                        logDebug('Still on login page, Google seems to want a confirmation.');
+                    }
                     let timeout = this.adapter.config.challengeTimeout ?? DEFAULT_CHALLENGE_TIMEOUT_SECONDS;
                     if (interactive) {
                         timeout = Math.max(timeout, INTERACTIVE_TIMEOUT_SECONDS);
                     }
                     let confirmed = false;
                     if (timeout > 0) {
-                        confirmed = await this.waitForLoginChallenge(page, timeout);
+                        confirmed = await this.waitForLoginChallenge(page, timeout, byHand);
                     } else {
                         //waiting disabled, but still publish what Google wants, so the user can see it in the log.
                         await this.captureBrowserState(page, 'Google wants an additional confirmation');

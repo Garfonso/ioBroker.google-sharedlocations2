@@ -202,7 +202,11 @@ class GoogleSharedlocations2 extends utils.Adapter {
             return;
         }
         this._pollTimeout = this.setTimeout(async () => {
-            if (!this.cookie.isValid()) {
+            if (this._userLoginRunning) {
+                //the login replaces the session, so Google would answer without locations until it is done
+                this.log.debug('The user is logging in, skipping this poll.');
+            }
+            else if (!this.cookie.isValid()) {
                 //no usable cookies, so a request would fail anyway. Try to log in instead of idling forever.
                 this.log.debug('Cannot poll positions, no valid cookies available!');
                 await this.tryToGetNewCookies();
@@ -628,7 +632,10 @@ class GoogleSharedlocations2 extends utils.Adapter {
         if (typeof obj !== 'object' || !obj?.command) {
             return;
         }
-        this.log.debug(`Received ${obj.command} message`);
+        //the settings ask for the state every second or so, that would flood the log
+        if (obj.command !== 'remoteLogin' || obj.message?.action !== 'state') {
+            this.log.debug(`Received ${obj.command} message`);
+        }
         let answer;
         try {
             switch (obj.command) {
