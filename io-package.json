@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "google-sharedlocations2",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "news": {
       "0.7.0": {
         "en": "new: log in to Google directly from the instance settings, even without saving the password.\nnew: set your home and see who is at home and since when.\nthe login no longer gets stuck if Google asks for a passkey.\nAI assistants and scripts can ask where somebody is, and login problems appear in the system health of admin.",
@@ -93,19 +93,6 @@
         "pl": "jakoś stare ulepszenie cookies połączenia nie działa już (od przełącznika do pobierania). Nie widzę powodu. - > Więc po prostu sprawdzamy przeglądarkę raz dziennie.\nLogowanie za pomocą przeglądarki próbuje teraz wyczyścić pliki cookie w przeglądarce, jeśli normalne logowanie nie działa.",
         "uk": "якось старий поліпшення cookie-зв'язку не працює більше (з перемикачем на fetch). Не бачте, чому. до Так ми просто запускаємо браузер один раз на добу.\nВхід через браузер тепер намагається очистити файли cookie у браузері, якщо звичайний вхід не працює.",
         "zh-cn": "不知何故,旧的改进饼干呼叫已不再可行(因为切换到接取). 无明故. - > 开口 所以我们只是每天运行浏览器一次.\n现在浏览器登录会尝试清除浏览器中的 cookie，如果正常登录无效。"
-      },
-      "0.3.5": {
-        "en": "resize logo.",
-        "de": "größe des logos angepasst.",
-        "ru": "изменить размер логотипа.",
-        "pt": "redimensionar logo.",
-        "nl": "formaat wijzigen logo.",
-        "fr": "redimensionner le logo.",
-        "it": "ridimensiona il logo.",
-        "es": "cambiar el tamaño del logo.",
-        "pl": "logo zmiany rozmiaru.",
-        "uk": "змінити логотип.",
-        "zh-cn": "调整标志大小 ."
       }
     },
     "titleLang": {

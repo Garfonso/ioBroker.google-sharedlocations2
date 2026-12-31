@@ -70,7 +70,7 @@ Copyright and trademark of Google are property of Google.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.7.0 (2026-12-31)
 * (Garfonso/Claude) added the login to the settings of the instance: a button starts it, and if Google asks for something the login browser can be operated there with mouse and keyboard. Also works without username and password in the settings.
 * (Garfonso/Claude) added the message "getHealth": the system health of admin shows if the login was stopped or the cookie does not work anymore.
 * (Garfonso/Claude) added a setting for the home, either the location from the system settings of ioBroker or a geofence. It creates states for each person that show whether they are at home and when they came and left, and the message "getPersons" answers who is at home.
@@ -112,11 +112,6 @@ Copyright and trademark of Google are property of Google.
 * (Garfonso/Claude) fixed starting main.ts directly (for example from an IDE debug configuration), which failed with ERR_MODULE_NOT_FOUND.
 * (Garfonso/Claude) fixed the automatic Chrome download, which failed with "require is not defined".
 * (Garfonso/Claude) the adapter is now compiled to JavaScript instead of running the TypeScript sources directly, which avoids a whole class of module loading problems.
-
-### 0.4.0 (2026-07-03)
-- (ioBroker-Bot) Adapter requires admin >= 7.8.23 now.
-* (Garfonso) minor fixes and improvements.
-* (Garfonso/Claude) added self heal if wrong chrome version is installed (e.g. after update of puppeteer).
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
